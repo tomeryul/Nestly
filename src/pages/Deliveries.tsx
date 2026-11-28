@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Plus, Trash2, Check, Package, MapPin, Clock, X, GripVertical, Store, AlertTriangle, ShoppingBag, PackageCheck, ArrowLeft, Navigation } from "lucide-react";
+import { Plus, Trash2, Check, Package, MapPin, Clock, X, GripVertical, Store, AlertTriangle, ShoppingBag, PackageCheck, ArrowLeft, Navigation, KeyRound } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { useOnResume, useSeedFromCache, writeCache } from "../lib/cache";
 import { useHome } from "../context/HomeContext";
@@ -10,6 +10,8 @@ import { reinsert, removeWithUndo } from "../lib/undo";
 import { bgWrite, newId } from "../lib/optimistic";
 import { formatTime, toISODate } from "../lib/dates";
 import type { Tables } from "../types/database";
+import DeliveryAi from "../components/DeliveryAi";
+import { AiButton } from "../components/AiParts";
 
 type Point = Tables<"pickup_points">;
 type Delivery = Tables<"deliveries">;
@@ -49,6 +51,7 @@ export default function Deliveries() {
   // new delivery form
   const [name, setName] = useState("");
   const [stagingPoint, setStagingPoint] = useState<Record<string, string>>({});
+  const [fromMessage, setFromMessage] = useState(false);
 
   const load = useCallback(async () => {
     if (!homeId) return;
@@ -93,6 +96,7 @@ export default function Deliveries() {
       return_by: null,
       picked_up: false,
       stage: 0,
+      pickup_code: null,
       position: deliveries.length,
       created_by: user?.id ?? null,
       created_at: new Date().toISOString(),
@@ -218,6 +222,11 @@ export default function Deliveries() {
               {point?.closing_time && (
                 <span className="nst-tag">
                   <Clock /> נסגר {formatTime(point.closing_time)}
+                </span>
+              )}
+              {d.pickup_code && !done && (
+                <span className="nst-tag" style={{ background: "var(--accent-soft)", color: "var(--accent-ink)", userSelect: "all" }}>
+                  <KeyRound /> קוד {d.pickup_code}
                 </span>
               )}
               {dl && point && !done && (
@@ -351,7 +360,23 @@ export default function Deliveries() {
                 <Plus size={18} />
               </button>
             </div>
+            <AiButton block onClick={() => setFromMessage(true)}>
+              הוספה מ-SMS או צילום מסך
+            </AiButton>
           </div>
+          {fromMessage && homeId && (
+            <DeliveryAi
+              homeId={homeId}
+              userId={user?.id ?? null}
+              position={deliveries.length}
+              pointCount={points.length}
+              onClose={() => setFromMessage(false)}
+              onDone={() => {
+                setFromMessage(false);
+                load();
+              }}
+            />
+          )}
 
           {open.length === 0 ? (
             <EmptyState icon={<Package size={42} />} title="אין משלוחים פתוחים" hint="רשמו הזמנה חדשה למעלה" />

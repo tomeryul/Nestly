@@ -744,6 +744,7 @@ export type Database = {
           id: string
           name: string
           picked_up: boolean
+          pickup_code: string | null
           pickup_point_id: string | null
           position: number
           stage: number
@@ -757,6 +758,7 @@ export type Database = {
           id?: string
           name: string
           picked_up?: boolean
+          pickup_code?: string | null
           pickup_point_id?: string | null
           position?: number
           stage?: number
@@ -770,6 +772,7 @@ export type Database = {
           id?: string
           name?: string
           picked_up?: boolean
+          pickup_code?: string | null
           pickup_point_id?: string | null
           position?: number
           stage?: number

@@ -15,6 +15,7 @@
 //   ask        { question, history?, categories? } -> { answer, actions }
 //   categorize { names, categories }          -> { categories } (same order as names)
 //   list_update { text, list_id }             -> { changes, unclear }
+//   delivery   { text?, images? }             -> { deliveries, unclear }
 //
 // Every model call is written to the ai_usage ledger (tokens and cost), which
 // the app's settings screen reads.
@@ -465,7 +466,7 @@ async function homeSnapshot(sb: SupabaseClient, homeId: string, today: string, n
     sb.from("cleaning_rooms").select("id, name").eq("home_id", homeId).order("position"),
     sb.from("cleaning_tasks").select("id, title, room_id, frequency, assigned_to").eq("home_id", homeId).order("position").limit(200),
     sb.from("laundry_tasks").select("name, stage, assigned_to").eq("home_id", homeId).eq("week_start", weekStart),
-    sb.from("deliveries").select("name, stage, return_by, arrived_on, pickup_point_id").eq("home_id", homeId).lt("stage", 2).limit(30),
+    sb.from("deliveries").select("name, stage, return_by, arrived_on, pickup_point_id, pickup_code").eq("home_id", homeId).lt("stage", 2).limit(30),
     sb.from("pickup_points").select("id, name, location, closing_time").eq("home_id", homeId),
     // Lists of their own: only the ones the caller is in come back.
     sb.from("task_lists").select("id, name").eq("home_id", homeId),
@@ -569,8 +570,8 @@ async function homeSnapshot(sb: SupabaseClient, homeId: string, today: string, n
     detailed.push(`Deliveries not collected yet:\n${parcels.map((d) => {
       const p = d.pickup_point_id ? pointOf.get(d.pickup_point_id) : null;
       return d.stage === 1
-        ? `${d.name} | waiting at ${p?.name ?? "a pickup point"}${p?.location ? ` (${p.location})` : ""} since ${d.arrived_on ?? "?"}${d.return_by ? `, collect by ${d.return_by}` : ""}${p?.closing_time ? `, closes ${hhmm(p.closing_time)}` : ""}`
-        : `${d.name} | ordered, not arrived yet`;
+        ? `${d.name} | waiting at ${p?.name ?? "a pickup point"}${p?.location ? ` (${p.location})` : ""} since ${d.arrived_on ?? "?"}${d.return_by ? `, collect by ${d.return_by}` : ""}${p?.closing_time ? `, closes ${hhmm(p.closing_time)}` : ""}${d.pickup_code ? `, pickup code ${d.pickup_code}` : ""}`
+        : `${d.name} | ordered, not arrived yet${d.pickup_code ? ` (code ${d.pickup_code})` : ""}`;
     }).join("\n") || "(none)"}`);
   } else counted.push(`Deliveries: ${parcels.filter((d) => d.stage === 1).length} waiting for pickup, ${parcels.filter((d) => d.stage !== 1).length} on the way`);
 
@@ -764,7 +765,94 @@ async function listUpdate({ sb, homeId, body, ask }: Ctx) {
   return { changes, unclear: clip(out.unclear, 200) };
 }
 
-const ACTIONS: Record<string, (ctx: Ctx) => Promise<unknown>> = { quick_add: quickAdd, recipe, breakdown, menu, summary, ask: askHome, categorize, list_update: listUpdate };
+// ---- delivery: an SMS or screenshot about a parcel -> the deliveries page ------
+// "החבילה שלך הגיעה לנקודת האיסוף…": the model reads what the parcel is, where it
+// waits, the pickup code and the last day; the app adds it, or moves a parcel
+// already listed as ordered on to "arrived", once the person confirms.
+const DELIVERY = `You read messages an Israeli household gets about parcels (SMS, email, app notifications; usually Hebrew, often screenshots) and turn them into entries for the deliveries page of their home app.
+
+For each parcel the messages are about:
+- "name": what the parcel is, short, in Hebrew if the message is ("אוזניות מאמזון", "חבילה מעלי אקספרס"). Use the sender or shop when the item isn't named; a tracking number alone is not a name.
+- "existing": the key of a parcel already on their list that this message is about (they often list an order before it arrives; match by shop or item), else "".
+- "arrived": true when the message says the parcel is waiting at a pickup point / locker / post office / store to be collected; false when it is only shipped or on its way.
+- "point": the key of their pickup point it waits at, when it is one of theirs (match by name or address, loosely); else "".
+- "new_point": when it waits somewhere that isn't on their list, the place's short name ("לוקר דואר ישראל", "פיקאפ ברמי לוי"); else "". "new_point_address": its address as given, else "".
+- "code": the code to collect it with (קוד איסוף, קוד לוקר, מספר אישור), digits/letters only; else "".
+- "arrived_on": the day it reached the pickup point, YYYY-MM-DD (resolve "היום", "אתמול" and weekdays against the calendar given); "" if unknown or not arrived.
+- "return_by": the last day to collect it before it goes back, YYYY-MM-DD, when the message gives one or a number of days; else "".
+- "hold_days": the number of days the place keeps parcels, when the message says it; else 0.
+
+One entry per parcel; several messages about the same parcel are one entry. Nothing about parcels: no entries, and say so in "unclear". Anything you couldn't make out goes, briefly and in Hebrew, in "unclear"; otherwise "".
+
+${DATA_NOTE}`;
+
+async function delivery({ sb, homeId, body, today, ask }: Ctx) {
+  const text = String(body.text ?? "").trim().slice(0, 2000);
+  const images = readImages(body.images);
+  if (!text && !images.length) throw new Fail(400, "empty");
+  const [{ data: points }, { data: open }] = await Promise.all([
+    sb.from("pickup_points").select("id, name, location, hold_days").eq("home_id", homeId).order("position"),
+    sb.from("deliveries").select("id, name, stage").eq("home_id", homeId).lt("stage", 2).order("created_at").limit(40),
+  ]);
+  const pointByKey = new Map((points ?? []).map((p, i) => [`p${i + 1}`, p]));
+  const openByKey = new Map((open ?? []).map((d, i) => [`d${i + 1}`, d]));
+  const calendar = Array.from({ length: 8 }, (_, i) => {
+    const d = addDays(today, -i);
+    return `${i === 0 ? "היום" : i === 1 ? "אתמול" : "     "} יום ${dayName(d)} ${d}`;
+  }).join("\n");
+  const context = [
+    `Today: יום ${dayName(today)} ${today} (Israel). The last week:\n${calendar}`,
+    `Their pickup points:\n${[...pointByKey].map(([k, p]) => `${k}: ${p.name}${p.location ? ` — ${p.location}` : ""}`).join("\n") || "(none yet)"}`,
+    `Parcels already on their list, not collected yet:\n${[...openByKey].map(([k, d]) => `${k}: ${d.name}${d.stage === 1 ? " (already at a pickup point)" : " (ordered)"}`).join("\n") || "(none)"}`,
+  ].join("\n\n");
+  const message = `${context}\n\nMessages:\n<message>\n${text || "(no text — only the attached images)"}\n</message>`;
+  const out = await ask(DELIVERY, images.length ? [...images, { type: "text", text: message }] : message, obj({
+    deliveries: arr(obj({
+      name: str,
+      existing: oneOf(["", ...openByKey.keys()]),
+      arrived: { type: "boolean" },
+      point: oneOf(["", ...pointByKey.keys()]),
+      new_point: str,
+      new_point_address: str,
+      code: str,
+      arrived_on: str,
+      return_by: str,
+      hold_days: { type: "integer" },
+    })),
+    unclear: str,
+  }));
+  const date = (v: unknown, from: string, to: string) => (typeof v === "string" && ISO_DATE.test(v) && v >= from && v <= to ? v : null);
+  const used = new Set<string>();
+  const deliveries = [];
+  for (const d of (out.deliveries ?? []).slice(0, 10)) {
+    const existing = openByKey.get(d.existing);
+    if (existing && used.has(existing.id)) continue;
+    if (existing) used.add(existing.id);
+    const point = pointByKey.get(d.point) ?? null;
+    const arrived = d.arrived === true;
+    const newPoint = arrived && !point ? clip(d.new_point, 60) : "";
+    const arrivedOn = arrived ? date(d.arrived_on, addDays(today, -30), today) ?? today : null;
+    const holdDays = Math.min(60, Math.max(0, Math.round(Number(d.hold_days) || 0)));
+    const name = clip(d.name, 80) || existing?.name || "";
+    if (!name) continue;
+    deliveries.push({
+      name,
+      existing_id: existing?.id ?? null,
+      existing_name: existing?.name ?? null,
+      arrived,
+      point_id: arrived ? point?.id ?? null : null,
+      point_name: arrived ? point?.name ?? (newPoint || null) : null,
+      new_point: newPoint ? { name: newPoint, location: clip(d.new_point_address, 120) || null, hold_days: holdDays || null } : null,
+      code: clip(d.code, 30).replace(/[^\p{L}\p{N}-]/gu, "") || null,
+      arrived_on: arrivedOn,
+      return_by: arrived && arrivedOn ? date(d.return_by, arrivedOn, addDays(today, 90)) : null,
+      hold_days: holdDays || point?.hold_days || null,
+    });
+  }
+  return { deliveries, unclear: clip(out.unclear, 200) };
+}
+
+const ACTIONS: Record<string, (ctx: Ctx) => Promise<unknown>> = { quick_add: quickAdd, recipe, breakdown, menu, summary, ask: askHome, categorize, list_update: listUpdate, delivery };
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
