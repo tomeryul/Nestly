@@ -952,20 +952,27 @@ Deno.serve(async (req) => {
   const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
   if (!apiKey) return json(503, { error: "no_key" });
 
-  // Act as the caller, so row-level security decides what they may see.
-  const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
-    global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
-  });
-  const { data: auth } = await sb.auth.getUser();
-  const user = auth?.user;
-  if (!user) return json(401, { error: "auth" });
-
   let body: Record<string, unknown>;
   try {
     body = await req.json();
   } catch {
     return json(400, { error: "bad_json" });
   }
+
+  // The share function reads what was shared from the iPhone right away, with no
+  // one signed in: it calls here with the service role key and the user its
+  // connection code belongs to. Only the server holds that key; the membership
+  // check below still applies.
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const internal = req.headers.get("Authorization") === `Bearer ${serviceKey}` && typeof body.as_user === "string";
+  // Act as the caller, so row-level security decides what they may see.
+  const sb = internal
+    ? createClient(Deno.env.get("SUPABASE_URL")!, serviceKey)
+    : createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+        global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
+      });
+  const user = internal ? { id: body.as_user as string } : (await sb.auth.getUser()).data?.user;
+  if (!user) return json(401, { error: "auth" });
   const action = ACTIONS[String(body.action ?? "")];
   if (!action) return json(400, { error: "action" });
   const homeId = String(body.home_id ?? "");
