@@ -16,6 +16,7 @@
 //   categorize { names, categories }          -> { categories } (same order as names)
 //   list_update { text, list_id }             -> { changes, unclear }
 //   delivery   { text?, images? }             -> { deliveries, unclear }
+//   share      { text?, images?, categories } -> { shopping, schedule, tasks, deliveries, unclear }
 //
 // Every model call is written to the ai_usage ledger (tokens and cost), which
 // the app's settings screen reads.
@@ -97,7 +98,8 @@ type Ask = (
   schema: object,
   // think: false for plain writing that gains nothing from reasoning first. Thinking is
   // billed as output, the expensive side, and was most of the output of such calls.
-  opts?: { maxTokens?: number; history?: Anthropic.MessageParam[]; think?: boolean },
+  // effort: "medium" where reading a picture well matters more than the fraction of a cent.
+  opts?: { maxTokens?: number; history?: Anthropic.MessageParam[]; think?: boolean; effort?: "low" | "medium" },
 ) => Promise<any>;
 
 /**
@@ -123,7 +125,7 @@ function makeAsk(apiKey: string, log: (res: Anthropic.Message) => Promise<void>)
         model: MODEL,
         max_tokens: opts.maxTokens ?? 2048,
         // Everything here is sorting and short writing: low effort keeps it quick and cheap.
-        output_config: { effort: "low", format: { type: "json_schema", schema: schema as Record<string, unknown> } },
+        output_config: { effort: opts.effort ?? "low", format: { type: "json_schema", schema: schema as Record<string, unknown> } },
         // Haiku 5.5 thinks by default; switching it off is allowed at this effort.
         ...(opts.think === false ? { thinking: { type: "disabled" as const } } : {}),
         system,
@@ -161,7 +163,7 @@ Sort every part of it into exactly one of:
 
 People: "assignee" (schedule) and "owner" (tasks) use the person keys you are given. The speaker is the person marked as speaker. A task the speaker takes on ("אני צריך", "לי", "שלי") belongs to the speaker; one for a named person belongs to them; a schedule entry for a named person (pick up Noa, Noa's dentist) is assigned to whoever was named as the one who does it, or "" if nobody was. A task that is for the whole household rather than one person ("לתקן את הברז") is owner "general". When unsure, use the speaker for tasks and "" for schedule entries.
 
-Images may come with the message, or instead of it: screenshots of chats (a school or kindergarten parents' group, a family chat), an SMS or email about an appointment, an invitation, a handwritten or printed list, a note from the fridge, a bill. Take from them only what this household has to do or buy, with the days and times they give. Something addressed to all parents ("להביא 20 ש״ח", "יום כובעים") is the speaker's unless a person is named. A bill becomes a schedule entry to pay it on its due date. A shop receipt lists things already bought — don't put them on the shopping list. If an image holds nothing to act on, say so in "unclear".
+Images may come with the message, or instead of it: screenshots of chats (a school or kindergarten parents' group, a family chat), an SMS or email about an appointment, an invitation, a handwritten or printed list, a note from the fridge, a bill, or a photo of a product. Take from them only what this household has to do or buy, with the days and times they give. A photo of a product or its packaging (in a shop, a cupboard, an empty box) means "buy this": one shopping item named as people would put it on a list — the kind of product, with the brand when it shows ("אטריות ביצים פטוצ'יני אסם", "שמנת מתוקה תנובה"), not every word on the label. A recipe means its ingredients go on the shopping list. Something addressed to all parents ("להביא 20 ש״ח", "יום כובעים") is the speaker's unless a person is named. A bill becomes a schedule entry to pay it on its due date. A shop receipt lists things already bought — don't put them on the shopping list. If an image holds nothing to act on, say so in "unclear".
 
 Do not invent anything that was not asked for, and do not split one item into several. Anything you could not place goes, briefly and in Hebrew, in "unclear" — otherwise "unclear" is "".
 
@@ -201,6 +203,11 @@ async function quickAdd({ body, people, today, now, ask }: Ctx) {
     tasks: arr(obj({ title: str, owner: oneOf(["general", ...keys]) })),
     unclear: str,
   }));
+  return cleanQuick(plan, { categories, byKey, today });
+}
+
+/** Quick add's proposal, checked: lengths, quantities, dates within a year, known people only. */
+function cleanQuick(plan: any, { categories, byKey, today }: { categories: string[]; byKey: Map<string, string>; today: string }) {
   const lastDay = addDays(today, 366);
   return {
     shopping: (plan.shopping ?? [])
@@ -786,6 +793,42 @@ One entry per parcel; several messages about the same parcel are one entry. Noth
 
 ${DATA_NOTE}`;
 
+type PointRow = { id: string; name: string; location: string | null; hold_days: number };
+type OpenRow = { id: string; name: string; stage: number };
+
+/** Parcels the model read, checked: known keys only, dates in range, one entry per listed parcel. */
+function cleanDeliveries(list: any[] | undefined, { pointByKey, openByKey, today }: { pointByKey: Map<string, PointRow>; openByKey: Map<string, OpenRow>; today: string }) {
+  const date = (v: unknown, from: string, to: string) => (typeof v === "string" && ISO_DATE.test(v) && v >= from && v <= to ? v : null);
+  const used = new Set<string>();
+  const deliveries = [];
+  for (const d of (list ?? []).slice(0, 10)) {
+    const existing = openByKey.get(d.existing);
+    if (existing && used.has(existing.id)) continue;
+    if (existing) used.add(existing.id);
+    const point = pointByKey.get(d.point) ?? null;
+    const arrived = d.arrived === true;
+    const newPoint = arrived && !point ? clip(d.new_point, 60) : "";
+    const arrivedOn = arrived ? date(d.arrived_on, addDays(today, -30), today) ?? today : null;
+    const holdDays = Math.min(60, Math.max(0, Math.round(Number(d.hold_days) || 0)));
+    const name = clip(d.name, 80) || existing?.name || "";
+    if (!name) continue;
+    deliveries.push({
+      name,
+      existing_id: existing?.id ?? null,
+      existing_name: existing?.name ?? null,
+      arrived,
+      point_id: arrived ? point?.id ?? null : null,
+      point_name: arrived ? point?.name ?? (newPoint || null) : null,
+      new_point: newPoint ? { name: newPoint, location: clip(d.new_point_address, 120) || null, hold_days: holdDays || null } : null,
+      code: clip(d.code, 30).replace(/[^\p{L}\p{N}-]/gu, "") || null,
+      arrived_on: arrivedOn,
+      return_by: arrived && arrivedOn ? date(d.return_by, arrivedOn, addDays(today, 90)) : null,
+      hold_days: holdDays || point?.hold_days || null,
+    });
+  }
+  return deliveries;
+}
+
 async function delivery({ sb, homeId, body, today, ask }: Ctx) {
   const text = String(body.text ?? "").trim().slice(0, 2000);
   const images = readImages(body.images);
@@ -821,38 +864,86 @@ async function delivery({ sb, homeId, body, today, ask }: Ctx) {
     })),
     unclear: str,
   }));
-  const date = (v: unknown, from: string, to: string) => (typeof v === "string" && ISO_DATE.test(v) && v >= from && v <= to ? v : null);
-  const used = new Set<string>();
-  const deliveries = [];
-  for (const d of (out.deliveries ?? []).slice(0, 10)) {
-    const existing = openByKey.get(d.existing);
-    if (existing && used.has(existing.id)) continue;
-    if (existing) used.add(existing.id);
-    const point = pointByKey.get(d.point) ?? null;
-    const arrived = d.arrived === true;
-    const newPoint = arrived && !point ? clip(d.new_point, 60) : "";
-    const arrivedOn = arrived ? date(d.arrived_on, addDays(today, -30), today) ?? today : null;
-    const holdDays = Math.min(60, Math.max(0, Math.round(Number(d.hold_days) || 0)));
-    const name = clip(d.name, 80) || existing?.name || "";
-    if (!name) continue;
-    deliveries.push({
-      name,
-      existing_id: existing?.id ?? null,
-      existing_name: existing?.name ?? null,
-      arrived,
-      point_id: arrived ? point?.id ?? null : null,
-      point_name: arrived ? point?.name ?? (newPoint || null) : null,
-      new_point: newPoint ? { name: newPoint, location: clip(d.new_point_address, 120) || null, hold_days: holdDays || null } : null,
-      code: clip(d.code, 30).replace(/[^\p{L}\p{N}-]/gu, "") || null,
-      arrived_on: arrivedOn,
-      return_by: arrived && arrivedOn ? date(d.return_by, arrivedOn, addDays(today, 90)) : null,
-      hold_days: holdDays || point?.hold_days || null,
-    });
-  }
-  return { deliveries, unclear: clip(out.unclear, 200) };
+  return { deliveries: cleanDeliveries(out.deliveries, { pointByKey, openByKey, today }), unclear: clip(out.unclear, 200) };
 }
 
-const ACTIONS: Record<string, (ctx: Ctx) => Promise<unknown>> = { quick_add: quickAdd, recipe, breakdown, menu, summary, ask: askHome, categorize, list_update: listUpdate, delivery };
+// ---- share: something shared from the iPhone -> whatever it is ------------------
+// One call that sees every option at once (shopping, schedule, tasks, parcels),
+// for text or a picture shared from outside the app; the app adds the result
+// without a review and offers undo. Effort "medium": reading a photo right is worth
+// the fraction of a cent.
+const SHARE = `Someone in an Israeli household shared something from their phone into their home app: a message, an email, a screenshot, or a photo. Decide what it means for the household and turn it into entries. Most shares are one of these:
+
+- A photo of a product or its packaging (in a shop, a cupboard, an empty box): they want to buy it. One shopping item, named as people put it on a list — the kind of product, with the brand when it shows ("אטריות ביצים פטוצ'יני אסם", "שמנת מתוקה תנובה"), not every word on the label.
+- A shopping list (typed, handwritten, a photo of a note): each item to shopping.
+- A recipe (text, screenshot, a cookbook page): its ingredients to shopping, without spices and things every kitchen has (salt, oil, water) unless the list is only those.
+- A message about a parcel (shipped, waiting at a pickup point, locker or post office, to be collected): a delivery.
+- An appointment, meeting, class, event or invitation with a day: schedule, on its day and time.
+- A bill or payment request: a schedule entry to pay it on its due date.
+- A school / kindergarten / class group message: what this household must bring, do or pay, on its day (schedule) or with no day (tasks).
+- A shop receipt: things already bought — nothing to add; say so in "unclear".
+- Something to do with no day ("להתקשר לאינסטלטור"): tasks.
+
+Rules for each kind:
+- shopping: "name" short, in Hebrew as people write it on a list; "quantity" the number asked for or shown, 1 if none; "category" the closest one from the allowed list.
+- schedule: "date" YYYY-MM-DD resolved against the calendar given; "start_time" HH:MM or ""; in everyday Hebrew an hour from 1 to 7 with no "בבוקר" means the afternoon/evening; "title" short, without the day or time words; "assignee" a person key when a person is named as the one who does it, else "".
+- tasks: "title" short; "owner" the person it's for, "general" for the whole household; the one sharing when unsure.
+- deliveries: "name" what the parcel is (the shop or sender when the item isn't named; a tracking number alone is not a name); "existing" the key of a parcel already on their list this is about, else ""; "arrived" true only when it waits to be collected; "point" the key of their pickup point it waits at, else ""; "new_point" / "new_point_address" the place and its address when it isn't one of theirs; "code" the code to collect it with; "arrived_on" / "return_by" YYYY-MM-DD when given, else ""; "hold_days" when the message says how many days it waits, else 0.
+
+Add only what the share shows. When you can't tell what it is or what to do with it, add nothing and say briefly, in Hebrew, in "unclear" what you saw; otherwise "unclear" is "".
+
+${DATA_NOTE}`;
+
+async function share({ sb, homeId, body, people, today, now, ask }: Ctx) {
+  const text = String(body.text ?? "").trim().slice(0, 4000);
+  const images = readImages(body.images);
+  if (!text && !images.length) throw new Fail(400, "empty");
+  const categories = cleanCategories(body.categories);
+  const keys = people.map((p) => p.key);
+  const byKey = new Map(people.map((p) => [p.key, p.id]));
+  const [{ data: points }, { data: open }] = await Promise.all([
+    sb.from("pickup_points").select("id, name, location, hold_days").eq("home_id", homeId).order("position"),
+    sb.from("deliveries").select("id, name, stage").eq("home_id", homeId).lt("stage", 2).order("created_at").limit(40),
+  ]);
+  const pointByKey = new Map((points ?? []).map((p, i) => [`p${i + 1}`, p]));
+  const openByKey = new Map((open ?? []).map((d, i) => [`d${i + 1}`, d]));
+  const calendar = Array.from({ length: 21 }, (_, i) => {
+    const d = addDays(today, i - 7);
+    return `${i === 7 ? "היום" : i === 8 ? "מחר" : i === 6 ? "אתמול" : "     "} יום ${dayName(d)} ${d}`;
+  }).join("\n");
+  const context = [
+    `Today: יום ${dayName(today)} ${today}${now ? `, the time is ${now}` : ""} (Israel).`,
+    `Calendar (last week to two weeks ahead):\n${calendar}`,
+    `People:\n${people.map((p) => `${p.key}: ${p.name}${p.speaker ? " (the one sharing)" : ""}`).join("\n")}`,
+    `Shopping categories: ${categories.join(", ") || "כללי"}`,
+    `Their pickup points:\n${[...pointByKey].map(([k, p]) => `${k}: ${p.name}${p.location ? ` — ${p.location}` : ""}`).join("\n") || "(none yet)"}`,
+    `Parcels already on their list, not collected yet:\n${[...openByKey].map(([k, d]) => `${k}: ${d.name}${d.stage === 1 ? " (already at a pickup point)" : " (ordered)"}`).join("\n") || "(none)"}`,
+  ].join("\n\n");
+  const message = `${context}\n\nShared:\n<message>\n${text || "(no text — only the attached image)"}\n</message>`;
+  const out = await ask(SHARE, images.length ? [...images, { type: "text", text: message }] : message, obj({
+    shopping: arr(obj({ name: str, quantity: { type: "integer" }, category: categories.length ? oneOf(categories) : str })),
+    schedule: arr(obj({ title: str, date: str, start_time: str, assignee: oneOf(["", ...keys]) })),
+    tasks: arr(obj({ title: str, owner: oneOf(["general", ...keys]) })),
+    deliveries: arr(obj({
+      name: str,
+      existing: oneOf(["", ...openByKey.keys()]),
+      arrived: { type: "boolean" },
+      point: oneOf(["", ...pointByKey.keys()]),
+      new_point: str,
+      new_point_address: str,
+      code: str,
+      arrived_on: str,
+      return_by: str,
+      hold_days: { type: "integer" },
+    })),
+    unclear: str,
+  }), { maxTokens: 4000, effort: "medium" });
+  const quick = cleanQuick(out, { categories, byKey, today });
+  const parcels = cleanDeliveries(out.deliveries, { pointByKey, openByKey, today });
+  return { ...quick, deliveries: parcels };
+}
+
+const ACTIONS: Record<string, (ctx: Ctx) => Promise<unknown>> = { quick_add: quickAdd, recipe, breakdown, menu, summary, ask: askHome, categorize, list_update: listUpdate, delivery, share };
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });

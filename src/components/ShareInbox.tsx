@@ -4,7 +4,7 @@ import { supabase } from "../lib/supabase";
 import { callAi, aiErrorText } from "../lib/ai";
 import { shrinkImage, type AiImage } from "../lib/images";
 import { announceDataChanged, readCache } from "../lib/cache";
-import { applyPlan, understand } from "../lib/quickAdd";
+import { applyPlan, type QuickPlan } from "../lib/quickAdd";
 import { saveDeliveries, type DeliveryPlan } from "../lib/deliveries";
 import { CATEGORIES } from "../lib/constants";
 import type { Tables } from "../types/database";
@@ -28,8 +28,9 @@ const undoAction = (undo: () => Promise<void>) => ({
  * What was shared from the iPhone (share sheet -> Shortcut -> `share` function)
  * waits in share_inbox until the app opens. Each item is added straight away,
  * without a review: shared from outside the app, a review sheet was one tap too
- * many. A parcel goes to the deliveries, anything else through quick add; a
- * toast says what was added and offers to undo it. If the AI can't be reached,
+ * many. One AI read sees every option (the `share` action): parcels go to the
+ * deliveries, the rest through quick add's writer; a toast says what was added
+ * and offers to undo it. If the AI can't be reached,
  * the item stays in the inbox, to try again from the toast or on the next open.
  */
 export default function ShareInbox({ userId }: { userId: string }) {
@@ -57,49 +58,43 @@ export default function ShareInbox({ userId }: { userId: string }) {
     }
     const pictures = images.map(({ media_type, data }) => ({ media_type, data }));
     try {
-      // A parcel? The delivery reader says so by finding one.
-      const parcels = await callAi<{ deliveries: DeliveryPlan[]; unclear: string }>("delivery", item.home_id, { text, images: pictures });
-      if (parcels.deliveries.length) {
-        const [{ count: position }, { count: points }] = await Promise.all([
-          supabase.from("deliveries").select("id", { count: "exact", head: true }).eq("home_id", item.home_id),
-          supabase.from("pickup_points").select("id", { count: "exact", head: true }).eq("home_id", item.home_id),
-        ]);
-        const { changed, undo } = await saveDeliveries(parcels.deliveries, { homeId: item.home_id, userId, position: position ?? 0, pointCount: points ?? 0 });
-        await drop();
-        announceDataChanged();
-        toast.success(changed === 1 ? `משלוח: ${parcels.deliveries[0].name}` : `${changed} משלוחים עודכנו`, {
-          id: toastId,
-          description: [parcels.deliveries[0].point_name && `מחכה ב${parcels.deliveries[0].point_name}`, parcels.deliveries[0].code && `קוד ${parcels.deliveries[0].code}`].filter(Boolean).join(" · ") || undefined,
-          duration: 8000,
-          action: undoAction(undo),
-        });
-        return true;
-      }
-      // Anything else: shopping, schedule, tasks.
-      const [{ data: custom }, { data: lists }] = await Promise.all([
+      const [{ data: custom }, { data: lists }, { count: position }, { count: points }] = await Promise.all([
         supabase.from("shopping_categories").select("name").eq("home_id", item.home_id),
         supabase.from("shopping_lists").select("id, is_default").eq("home_id", item.home_id).order("created_at"),
+        supabase.from("deliveries").select("id", { count: "exact", head: true }).eq("home_id", item.home_id),
+        supabase.from("pickup_points").select("id", { count: "exact", head: true }).eq("home_id", item.home_id),
       ]);
       const categories = [...new Set([...CATEGORIES, ...(custom ?? []).map((c) => c.name)])];
-      // The list last open on this phone, as quick add picks it; else the default one.
-      const cached = readCache<string>(`activeList.${item.home_id}`);
-      const listId: string | null = cached && (lists ?? []).some((l) => l.id === cached) ? cached : ((lists ?? []).find((l) => l.is_default) ?? lists?.[0])?.id ?? null;
-      const plan = await understand(text, item.home_id, categories, images);
-      const count = plan.shopping.length + plan.schedule.length + plan.tasks.length;
+      // One read that sees every option: shopping, schedule, tasks or a parcel.
+      const plan = await callAi<QuickPlan & { deliveries: DeliveryPlan[] }>("share", item.home_id, { text, images: pictures, categories });
+      const count = plan.shopping.length + plan.schedule.length + plan.tasks.length + plan.deliveries.length;
       if (!count) {
         await drop();
         toast("לא מצאתי מה להוסיף ממה ששיתפת", { id: toastId, description: plan.unclear || undefined, duration: 6000 });
         return true;
       }
-      const { added, undo } = await applyPlan(plan, { homeId: item.home_id, userId, listId });
+      // The list last open on this phone, as quick add picks it; else the default one.
+      const cached = readCache<string>(`activeList.${item.home_id}`);
+      const listId: string | null = cached && (lists ?? []).some((l) => l.id === cached) ? cached : ((lists ?? []).find((l) => l.is_default) ?? lists?.[0])?.id ?? null;
+      const quick = plan.shopping.length + plan.schedule.length + plan.tasks.length ? await applyPlan(plan, { homeId: item.home_id, userId, listId }) : null;
+      const parcels = plan.deliveries.length ? await saveDeliveries(plan.deliveries, { homeId: item.home_id, userId, position: position ?? 0, pointCount: points ?? 0 }) : null;
       await drop();
       announceDataChanged();
-      const names = [...plan.shopping.map((s) => s.name), ...plan.schedule.map((s) => s.title), ...plan.tasks.map((t) => t.title)];
+      const names = [
+        ...plan.deliveries.map((d) => `📦 ${d.name}${d.code ? ` (קוד ${d.code})` : ""}`),
+        ...plan.shopping.map((s) => s.name),
+        ...plan.schedule.map((s) => s.title),
+        ...plan.tasks.map((t) => t.title),
+      ];
+      const added = (quick?.added ?? 0) + (parcels?.changed ?? 0);
       toast.success(added === 1 ? "נוסף ממה ששיתפת" : `נוספו ${added} ממה ששיתפת`, {
         id: toastId,
         description: names.slice(0, 4).join(" · ") + (names.length > 4 ? "…" : ""),
         duration: 8000,
-        action: undoAction(undo),
+        action: undoAction(async () => {
+          await quick?.undo();
+          await parcels?.undo();
+        }),
       });
     } catch (e) {
       // The AI or the network let us down: the item stays in the inbox for another try.
