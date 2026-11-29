@@ -35,6 +35,46 @@ function sniff(b: Uint8Array): string | null {
   return null;
 }
 
+/**
+ * RTF -> plain text. Sharing a message from the iPhone Messages app sends it as
+ * RTFD ("rich text with attachments"): a small binary wrapper around an RTF
+ * document. Reads the outermost RTF group only, dropping font/colour tables and
+ * hidden field instructions (a link's visible text stays).
+ */
+function rtfToText(rtf: string) {
+  const SKIP = new Set(["fonttbl", "colortbl", "expandedcolortbl", "stylesheet", "info", "pict", "header", "footer", "listtable", "listoverridetable", "themedata", "colorschememapping", "datastore", "latentstyles"]);
+  let out = "";
+  const stack: { skip: boolean; uc: number }[] = [];
+  let skip = false, uc = 1, pendingSkip = 0, i = 0;
+  while (i < rtf.length) {
+    const c = rtf[i];
+    if (c === "{") { stack.push({ skip, uc }); i++; continue; }
+    if (c === "}") { const s = stack.pop(); if (s) { skip = s.skip; uc = s.uc; } i++; if (!stack.length) break; continue; }
+    if (c === "\\") {
+      const next = rtf[i + 1];
+      if (next === "\\" || next === "{" || next === "}") { if (pendingSkip) pendingSkip--; else if (!skip) out += next; i += 2; continue; }
+      if (next === "\n" || next === "\r") { if (!skip) out += "\n"; i += 2; continue; }
+      if (next === "*") { skip = true; i += 2; continue; }
+      if (next === "'") { const ch = String.fromCharCode(parseInt(rtf.substr(i + 2, 2), 16)); if (pendingSkip) pendingSkip--; else if (!skip) out += ch; i += 4; continue; }
+      const m = /^([a-zA-Z]+)(-?\d+)? ?/.exec(rtf.slice(i + 1, i + 40));
+      if (!m) { i += 2; continue; }
+      i += 1 + m[0].length;
+      const word = m[1], arg = m[2] === undefined ? null : Number(m[2]);
+      if (SKIP.has(word)) skip = true;
+      else if (word === "uc") uc = arg ?? 1;
+      else if (word === "u" && arg !== null) { if (!skip) out += String.fromCharCode(arg < 0 ? arg + 65536 : arg); pendingSkip = uc; }
+      else if (!skip && (word === "par" || word === "line")) out += "\n";
+      else if (!skip && word === "tab") out += "\t";
+      continue;
+    }
+    if (c === "\n" || c === "\r") { i++; continue; }
+    if (pendingSkip) { pendingSkip--; i++; continue; }
+    if (!skip) out += c;
+    i++;
+  }
+  return out.replace(/[\u0000-\u0008\u000B-\u001F]/g, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
 const reply = (status: number, text: string) => new Response(text, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
 
 async function sha256(s: string) {
@@ -78,6 +118,15 @@ async function readShare(req: Request): Promise<{ token: string; text: string; i
     if (!file.size) continue;
     const bytes = new Uint8Array(await file.arrayBuffer());
     const kind = IMAGE_TYPES.includes(file.type) ? file.type : sniff(bytes);
+    // Rich text (a Messages share is RTFD): its RTF part, read as plain text.
+    const raw = kind ? "" : new TextDecoder("latin1").decode(bytes);
+    const rtfAt = raw.indexOf("{\\rtf");
+    if (rtfAt >= 0) {
+      const t = rtfToText(raw.slice(rtfAt));
+      if (t) text = [text, t].filter(Boolean).join("\n");
+      else badType = "rtf";
+      continue;
+    }
     if (kind && !image) {
       if (file.size > MAX_IMAGE_BYTES) return { token: String(form.get("token") ?? ""), text, image: null, mediaType: null, badType: "big" };
       image = toBase64(bytes);
