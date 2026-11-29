@@ -780,6 +780,18 @@ export type Database = {
         }
         Relationships: []
       }
+      share_inbox: {
+        Row: { created_at: string; home_id: string; id: string; image: string | null; media_type: string | null; text: string | null; user_id: string }
+        Insert: { created_at?: string; home_id: string; id?: string; image?: string | null; media_type?: string | null; text?: string | null; user_id: string }
+        Update: { created_at?: string; home_id?: string; id?: string; image?: string | null; media_type?: string | null; text?: string | null; user_id?: string }
+        Relationships: []
+      }
+      share_tokens: {
+        Row: { created_at: string; home_id: string; id: string; token_hash: string; user_id: string }
+        Insert: { created_at?: string; home_id: string; id?: string; token_hash: string; user_id: string }
+        Update: { created_at?: string; home_id?: string; id?: string; token_hash?: string; user_id?: string }
+        Relationships: []
+      }
       shopping_categories: {
         Row: { created_at: string; home_id: string; id: string; name: string; position: number }
         Insert: { created_at?: string; home_id: string; id?: string; name: string; position?: number }

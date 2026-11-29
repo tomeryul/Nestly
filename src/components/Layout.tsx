@@ -9,6 +9,7 @@ import { isNight, onThemeChange, toggleNight } from "../lib/theme";
 import { NAV, BOTTOM_MAX, getBottomNav, setBottomNav, navItem } from "../lib/nav";
 import MenuSheet from "./MenuSheet";
 import QuickAdd, { ASSISTANT_EVENT, type AssistantTab } from "./QuickAdd";
+import ShareInbox from "./ShareInbox";
 import { useTabLens } from "../lib/tabLens";
 
 
@@ -238,6 +239,7 @@ export default function Layout() {
       </nav>
 
       {assistant && <QuickAdd onClose={() => setAssistant(null)} initialTab={assistant.tab ?? undefined} />}
+      {user && homeId && <ShareInbox userId={user.id} />}
 
       {drawer && (
         <MenuSheet

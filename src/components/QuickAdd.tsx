@@ -34,12 +34,16 @@ const MAX_IMAGES = 3;
  *
  * Ask the home: questions about the household's own data (AskHome).
  */
-export default function QuickAdd({ onClose, initialTab }: { onClose: () => void; initialTab?: AssistantTab }) {
+/**
+ * `initial`: something shared from the iPhone (see ShareInbox) — the sheet opens
+ * on "add" with it filled in and reads it straight away.
+ */
+export default function QuickAdd({ onClose, initialTab, initial }: { onClose: () => void; initialTab?: AssistantTab; initial?: { text: string; images: AiImage[] } }) {
   const { homeId, members } = useHome();
   const { user } = useAuth();
-  const [tab, setTab] = useState<AssistantTab>(() => initialTab ?? readCache<AssistantTab>("ai.tab") ?? "add");
-  const [text, setText] = useState("");
-  const [images, setImages] = useState<AiImage[]>([]);
+  const [tab, setTab] = useState<AssistantTab>(() => (initial ? "add" : initialTab ?? readCache<AssistantTab>("ai.tab") ?? "add"));
+  const [text, setText] = useState(initial?.text ?? "");
+  const [images, setImages] = useState<AiImage[]>(initial?.images ?? []);
   const [reading, setReading] = useState(false);
   const fileInput = useRef<HTMLInputElement | null>(null);
   const [stage, setStage] = useState<"write" | "thinking" | "review" | "saving">("write");
@@ -109,6 +113,14 @@ export default function QuickAdd({ onClose, initialTab }: { onClose: () => void;
       setStage("write");
     }
   };
+
+  const autoRan = useRef(false);
+  useEffect(() => {
+    if (!initial || autoRan.current || !homeId) return;
+    autoRan.current = true;
+    run();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [homeId]);
 
   const kept: QuickPlan | null = plan && {
     shopping: plan.shopping.filter((_, i) => !skipped.has(`s:${i}`)),

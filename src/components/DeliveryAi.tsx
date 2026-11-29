@@ -38,13 +38,30 @@ const addDaysIso = (iso: string, days: number) => {
  * "arrived" instead of being added twice; an unknown pickup point is created.
  * Nothing is written until the person confirms what was understood.
  */
-export default function DeliveryAi({ homeId, userId, position, pointCount, onClose, onDone }: { homeId: string; userId: string | null; position: number; pointCount: number; onClose: () => void; onDone: () => void }) {
-  const [text, setText] = useState("");
-  const [images, setImages] = useState<AiImage[]>([]);
+export default function DeliveryAi({
+  homeId,
+  userId,
+  position,
+  pointCount,
+  initial,
+  onClose,
+  onDone,
+}: {
+  homeId: string;
+  userId: string | null;
+  position: number;
+  pointCount: number;
+  /** Already read (something shared from the iPhone): opens on the review. */
+  initial?: { text: string; images: AiImage[]; plan: { deliveries: DeliveryPlan[]; unclear: string } };
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const [text, setText] = useState(initial?.text ?? "");
+  const [images, setImages] = useState<AiImage[]>(initial?.images ?? []);
   const [reading, setReading] = useState(false);
-  const [stage, setStage] = useState<"write" | "thinking" | "review" | "saving">("write");
+  const [stage, setStage] = useState<"write" | "thinking" | "review" | "saving">(initial ? "review" : "write");
   const [error, setError] = useState("");
-  const [plan, setPlan] = useState<{ deliveries: DeliveryPlan[]; unclear: string } | null>(null);
+  const [plan, setPlan] = useState<{ deliveries: DeliveryPlan[]; unclear: string } | null>(initial?.plan ?? null);
   const [skipped, setSkipped] = useState<Set<number>>(() => new Set());
   const fileInput = useRef<HTMLInputElement | null>(null);
 
