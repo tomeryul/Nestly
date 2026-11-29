@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Sparkles } from "lucide-react";
+import { toast } from "sonner";
 import { Modal } from "./ui";
 import QuickAdd from "./QuickAdd";
 import DeliveryAi, { type DeliveryPlan } from "./DeliveryAi";
@@ -55,6 +56,14 @@ export default function ShareInbox({ userId }: { userId: string }) {
         } catch (e) {
           console.error("[nestly] shared image unreadable", e);
         }
+      }
+      if (!text.trim() && !images.length) {
+        // A camera photo (HEIC) this browser can't open, with nothing else alongside.
+        if (!cancelled) {
+          toast.error("לא הצלחתי לפתוח את התמונה ששיתפת", { description: "נסו לשתף צילום מסך שלה." });
+          finish(false);
+        }
+        return;
       }
       try {
         const plan = await callAi<{ deliveries: DeliveryPlan[]; unclear: string }>("delivery", item.home_id, {
