@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
-import { Plus, Check, X, User, Globe, GripVertical, Pencil, CalendarClock, CalendarDays, Clock, History, ListTodo } from "lucide-react";
+import { Plus, Check, X, User, Globe, GripVertical, Pencil, CalendarClock, CalendarDays, Clock, History, ListTodo, ArrowLeftRight, Trash2 } from "lucide-react";
+import ActionSheet, { type SheetAction } from "../components/ActionSheet";
+import { useLongPress } from "../lib/longPress";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useDoneLast } from "../lib/doneLast";
@@ -18,6 +20,8 @@ type PTask = Tables<"personal_tasks">;
 type STask = Tables<"schedule_tasks">;
 /** A task list of its own, with the people in it (the only ones who see it). */
 type TList = Tables<"task_lists"> & { members: string[] };
+/** Where a task can live: someone's own list, a list of its own, or the general one. */
+type Place = { key: string; label: string; scope: "personal" | "general"; ownerId: string | null; listId: string | null };
 
 /** Schedule order: by day, then by time (untimed last on their day), then manual position. */
 const bySchedule = (a: STask, b: STask) =>
@@ -207,6 +211,14 @@ export default function Personal() {
     setSched((prev) => prev.map((x) => (x.personal_task_id === id ? { ...x, title: n } : x)));
     bgWrite(supabase.from("personal_tasks").update({ title: n }).eq("id", id), load);
   };
+  /** To another list, at its end. A twin on the schedule stays where it is. */
+  const move = (t: PTask, to: Place) => {
+    const siblings = tasks.filter((x) => x.scope === to.scope && x.list_id === to.listId && (to.scope === "general" || x.owner_id === to.ownerId));
+    const change = { scope: to.scope, owner_id: to.ownerId, list_id: to.listId, position: siblings.length };
+    setTasks((prev) => prev.map((x) => (x.id === t.id ? { ...x, ...change } : x)));
+    bgWrite(supabase.from("personal_tasks").update(change).eq("id", t.id), load);
+    toast.success(`"${t.title}" עברה ל${to.label}`);
+  };
   const reorder = useCallback(
     async (ids: string[]) => {
       await Promise.all(ids.map((id, i) => supabase.from("personal_tasks").update({ position: i }).eq("id", id)));
@@ -297,6 +309,11 @@ export default function Personal() {
   const taskIds = new Set(tasks.map((t) => t.id));
   // Members sorted with me first.
   const ordered = [...members].sort((a, b) => (a.user_id === user?.id ? -1 : b.user_id === user?.id ? 1 : 0));
+  const places: Place[] = [
+    ...ordered.map((m) => ({ key: `p:${m.user_id}`, label: m.user_id === user?.id ? "המשימות שלי" : `המשימות של ${m.profile?.display_name ?? "בן הבית"}`, scope: "personal" as const, ownerId: m.user_id, listId: null })),
+    ...lists.map((l) => ({ key: `l:${l.id}`, label: l.name, scope: "general" as const, ownerId: null, listId: l.id })),
+    { key: "general", label: "משימות כלליות", scope: "general", ownerId: null, listId: null },
+  ];
 
   return (
     <section className="tab-content" style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
@@ -323,6 +340,9 @@ export default function Personal() {
             onRemove={remove}
             onRename={rename}
             onReorder={reorder}
+            places={places}
+            here={`p:${m.user_id}`}
+            onMove={move}
           />
         );
       })}
@@ -347,6 +367,9 @@ export default function Personal() {
           onRemove={remove}
           onRename={rename}
           onReorder={reorder}
+          places={places}
+          here={`l:${l.id}`}
+          onMove={move}
         />
       ))}
 
@@ -366,6 +389,9 @@ export default function Personal() {
         onRemove={remove}
         onRename={rename}
         onReorder={reorder}
+        places={places}
+        here="general"
+        onMove={move}
       />
 
       <button className="btn btn-block" onClick={() => setListSheet("new")}>
@@ -527,6 +553,9 @@ function Section({
   onRemove,
   onRename,
   onReorder,
+  places,
+  here,
+  onMove,
 }: {
   id?: string;
   title: string;
@@ -549,6 +578,10 @@ function Section({
   onRemove: (id: string) => void;
   onRename: (id: string, title: string) => void;
   onReorder: (ids: string[]) => void;
+  places: Place[];
+  /** This section's place among them. */
+  here: string;
+  onMove: (t: PTask, to: Place) => void;
 }) {
   const [v, setV] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -573,6 +606,17 @@ function Section({
     if (draft.trim() && draft.trim() !== t.title) onRename(t.id, draft);
     setEditingId(null);
   };
+  const longPress = useLongPress();
+  const [menuFor, setMenuFor] = useState<PTask | null>(null);
+  // Only whoever may delete a task may move it off the list: the same rule.
+  const actionsFor = (t: PTask): SheetAction[] => [
+    ...(canDelete
+      ? [{ label: "העברה לרשימה אחרת", icon: <ArrowLeftRight />, options: places.filter((p) => p.key !== here).map((p) => ({ label: p.label, run: () => onMove(t, p) })) }]
+      : []),
+    ...(!t.is_done || linked.get(t.id) ? [{ label: linked.get(t.id) ? "שינוי המועד בלוז" : "הוספה ללוז", icon: <CalendarClock />, run: () => onSchedule(t) }] : []),
+    { label: "עריכה", icon: <Pencil />, run: () => startEdit(t) },
+    ...(canDelete ? [{ label: "מחיקה", icon: <Trash2 />, danger: true, run: () => onRemove(t.id) }] : []),
+  ];
   return (
     <div id={id} className="nst-card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
@@ -600,7 +644,7 @@ function Section({
             const t = byId.get(id);
             if (!t) return null;
             return (
-              <div key={t.id} data-flip={t.id} ref={dr.setItemRef(t.id)} style={{ display: "flex", alignItems: "center", gap: 8, opacity: t.is_done ? 0.55 : 1, ...dr.itemStyle(t.id) }}>
+              <div key={t.id} data-flip={t.id} ref={dr.setItemRef(t.id)} className={editingId === t.id ? undefined : "lp"} style={{ display: "flex", alignItems: "center", gap: 8, opacity: t.is_done ? 0.55 : 1, ...dr.itemStyle(t.id) }} {...(editingId === t.id ? {} : longPress(() => setMenuFor(t)))}>
                 {editingId === t.id ? (
                   <>
                     <input
@@ -673,6 +717,8 @@ function Section({
           })}
         </div>
       )}
+
+      {menuFor && <ActionSheet title={menuFor.title} actions={actionsFor(menuFor)} onClose={() => setMenuFor(null)} />}
 
       {/* From the schedule: tasks on the schedule assigned to this person. One
           row in the database; ticking it here ticks it in the schedule. */}

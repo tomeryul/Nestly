@@ -872,7 +872,7 @@ async function delivery({ sb, homeId, body, today, ask }: Ctx) {
 // for text or a picture shared from outside the app; the app adds the result
 // without a review and offers undo. Effort "medium": reading a photo right is worth
 // the fraction of a cent.
-const SHARE = `Someone in an Israeli household shared something from their phone into their home app: a message, an email, a screenshot, or a photo. Decide what it means for the household and turn it into entries. Most shares are one of these:
+const SHARE = `Someone in an Israeli household shared something from their phone into their home app: a message, an email, a screenshot, a photo, or a request they typed or said to Siri. Decide what it means for the household and turn it into entries. Most shares are one of these:
 
 - A photo of food or a household product — packaged or not (a box of pasta, two eggs, tomatoes, a loaf of bread, a bottle of shampoo, an empty carton), in a shop, a fridge, a cupboard or on a counter: they want to buy it. One shopping item per kind of thing shown, named as people put it on a list — the kind of product, with the brand when a label shows it ("אטריות ביצים פטוצ'יני אסם", "שמנת מתוקה תנובה", "ביצים", "עגבניות"), not every word on the label. The quantity is what the list would say (1 pack, a carton of eggs), not how many you count in the photo. When a photo shows something you could buy and nothing else is asked, put it on the shopping list rather than adding nothing.
 - A shopping list (typed, handwritten, a photo of a note): each item to shopping.
@@ -883,6 +883,7 @@ const SHARE = `Someone in an Israeli household shared something from their phone
 - A school / kindergarten / class group message: what this household must bring, do or pay, on its day (schedule) or with no day (tasks).
 - A shop receipt: things already bought — nothing to add; say so in "unclear".
 - Something to do with no day ("להתקשר לאינסטלטור"): tasks.
+- A request in their own words, often dictated to Siri ("תוסיף חלב וביצים", "מחר בחמש חוג לנועה", "לזכור להתקשר לאינסטלטור"): do what it asks — things to buy to shopping, things with a day or time to schedule, the rest to tasks. Dictation can mishear a word; read it as it was meant ("חלב וביצים", not a strange product).
 
 Rules for each kind:
 - shopping: "name" short, in Hebrew as people write it on a list; "quantity" the number asked for or shown, 1 if none; "category" the closest one from the allowed list.

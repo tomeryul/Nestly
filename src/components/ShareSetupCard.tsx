@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Check, Copy, Share } from "lucide-react";
+import { Check, Copy, Mic, Share } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useHome } from "../context/HomeContext";
 import { SHARE_URL, createShareCode, revokeShareCodes, shareCodeSince } from "../lib/share";
@@ -74,13 +74,13 @@ export default function ShareSetupCard() {
         <Share /> שיתוף מהאייפון
       </h2>
       <p className="section-sub" style={{ marginBottom: "0.9rem" }}>
-        שתפו הודעה או צילום מסך ישר ל-Nestly מתפריט "שתף", בלי לפתוח את האפליקציה. ה-AI יבין אם זו חבילה, קנייה או משהו ליומן, ובפעם הבאה שתפתחו את Nestly תתבקשו לאשר.
+        שתפו הודעה או צילום מסך ישר ל-Nestly מתפריט "שתף", בלי לפתוח את האפליקציה. ה-AI יבין אם זו חבילה, קנייה או משהו ליומן ויוסיף את זה מיד. ההתראה של קיצור הדרך תגיד מה נוסף.
       </p>
 
       {code ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <p className="alert alert-info" style={{ margin: 0 }}>
-            זה קוד החיבור שלך{homeName ? ` ל"${homeName}"` : ""}. הוא מוצג רק עכשיו — העתיקו אותו לקיצור הדרך. מי שיש לו את הקוד יכול לשלוח לכם דברים לאישור, אז אל תשתפו אותו.
+            זה קוד החיבור שלך{homeName ? ` ל"${homeName}"` : ""}. הוא מוצג רק עכשיו — העתיקו אותו לקיצור הדרך. מי שיש לו את הקוד יכול להוסיף דברים לבית שלכם, אז אל תשתפו אותו.
           </p>
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
             <code style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere", fontSize: 13, background: "var(--surface-2)", borderRadius: 10, padding: "8px 10px", direction: "ltr", userSelect: "all" }}>{code}</code>
@@ -101,10 +101,10 @@ export default function ShareSetupCard() {
               <br />• שדה <b>טקסט</b> בשם <code style={{ direction: "ltr" }}>token</code> עם קוד החיבור שלמעלה.
               <br />• שדה <b>קובץ</b> בשם <code style={{ direction: "ltr" }}>file</code>, ובערך בחרו את המשתנה <b>קלט קיצור דרך</b> (Shortcut Input).
             </li>
-            <li>הוסיפו פעולה <b>הצג התראה</b> (Show Notification) עם <b>תוכן של כתובת URL</b> — כך תראו "נשלח ל-Nestly ✓".</li>
-            <li>זהו. בהודעה או בצילום מסך: <b>שתף</b> ← <b>Nestly</b>. בפתיחה הבאה של Nestly תתבקשו לאשר מה נוסף.</li>
+            <li>הוסיפו פעולה <b>הצג התראה</b> (Show Notification) עם <b>תוכן של כתובת URL</b> — כך תראו מה נוסף.</li>
+            <li>זהו. בהודעה, בצילום מסך או בתמונה: <b>שתף</b> ← <b>Nestly</b>.</li>
           </ol>
-          <p className="section-sub" style={{ margin: 0 }}>אפשר לשתף טקסט וצילומי מסך. תמונה מהמצלמה עדיין לא נתמכת — צלמו מסך שלה.</p>
+          <p className="section-sub" style={{ margin: 0 }}>אפשר לשתף טקסט, צילומי מסך ותמונות. תמונה גדולה מהמצלמה תתווסף כשתפתחו את Nestly.</p>
         </div>
       ) : (
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
@@ -117,6 +117,23 @@ export default function ShareSetupCard() {
               ניתוק
             </button>
           )}
+        </div>
+      )}
+
+      {(code || since) && (
+        <div style={{ marginTop: "1.1rem", paddingTop: "0.9rem", borderTop: "1px solid var(--border)" }}>
+          <h3 style={{ display: "flex", alignItems: "center", gap: 6, font: "600 15px var(--font-body)", color: "var(--text-bright)", marginBottom: "0.4rem" }}>
+            <Mic size={16} /> הוספה בקול עם סירי
+          </h3>
+          <p className="section-sub" style={{ marginBottom: "0.6rem" }}>
+            "היי סירי, נסטלי" ואז, למשל: "חלב, ביצים ומחר בחמש חוג לנועה". זה נכנס ישר לרשימה וליומן. צריך קודם את קיצור הדרך Nestly מלמעלה.
+          </p>
+          <ol style={{ margin: 0, paddingInlineStart: "1.4rem", listStyle: "decimal", display: "flex", flexDirection: "column", gap: 8, fontSize: 14, color: "var(--text-2)", lineHeight: 1.5 }}>
+            <li>בקיצורים, לחצו <b>+</b> לקיצור חדש וקראו לו <b>נסטלי</b> — זה מה שתגידו לסירי.</li>
+            <li>הוסיפו פעולה <b>הכתבת טקסט</b> (Dictate Text). לחצו עליה ובחרו שפה <b>עברית</b>.</li>
+            <li>הוסיפו פעולה <b>הפעלת קיצור דרך</b> (Run Shortcut), בחרו <b>Nestly</b>, ובקלט שלה בחרו את <b>הטקסט המוכתב</b> (Dictated Text).</li>
+            <li>זהו. "היי סירי, נסטלי", ואחרי הצפצוף אמרו מה להוסיף.</li>
+          </ol>
         </div>
       )}
     </div>

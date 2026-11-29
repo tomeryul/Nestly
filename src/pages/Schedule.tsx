@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
-import { Plus, Trash2, ChevronRight, ChevronLeft, Check, Clock, Repeat, X, CalendarDays, ListChecks, Pencil, GripVertical, Library, History, ListTodo, TriangleAlert, UtensilsCrossed } from "lucide-react";
+import { Plus, Trash2, ChevronRight, ChevronLeft, Check, Clock, Repeat, X, CalendarDays, ListChecks, Pencil, GripVertical, Library, History, ListTodo, TriangleAlert, UtensilsCrossed, CalendarArrowDown, CalendarRange, UserRound, Copy } from "lucide-react";
+import ActionSheet, { type SheetAction } from "../components/ActionSheet";
+import { useLongPress } from "../lib/longPress";
 import { toast } from "sonner";
 import { AiButton, PickRow, usePicks } from "../components/AiParts";
 import { aiErrorText, callAi } from "../lib/ai";
@@ -11,7 +13,7 @@ import { useHome } from "../context/HomeContext";
 import { useAuth } from "../context/AuthContext";
 import { Modal, EmptyState, FullPageSpinner } from "../components/ui";
 import { DAYS_HE, DAYS_HE_SHORT, MEAL_LABEL, MEAL_ORDER, TASK_CATEGORIES, type TaskCategory } from "../lib/constants";
-import { addDays, carriedLabel, formatTime, isToday, parseISODate, startOfWeek, toISODate, weekDates } from "../lib/dates";
+import { addDays, carriedLabel, formatDayMonth, formatTime, isToday, parseISODate, startOfWeek, toISODate, weekDates } from "../lib/dates";
 import { reinsert, removeWithUndo } from "../lib/undo";
 import { bgWrite, newId } from "../lib/optimistic";
 import { useDragReorder } from "../lib/dragReorder";
@@ -40,6 +42,9 @@ export default function Schedule() {
   const [detailTask, setDetailTask] = useState<Task | null>(null);
   const [editTask, setEditTask] = useState<Task | null>(null);
   const [showLibrary, setShowLibrary] = useState(false);
+  // The task whose quick actions are open (long press).
+  const [menuFor, setMenuFor] = useState<Task | null>(null);
+  const longPress = useLongPress();
   const [templates, setTemplates] = useState<Tables<"task_templates">[]>([]);
 
   const days = weekDates(weekStart);
@@ -161,6 +166,53 @@ export default function Schedule() {
     },
     [tasks]
   );
+  /** To another day, keeping its time; it goes on that day as a new task would. */
+  const moveTo = (t: Task, iso: string) => {
+    const position = positionFor(iso);
+    setTasks((prev) => prev.map((x) => (x.id === t.id ? { ...x, scheduled_date: iso, position, carried_from: null } : x)));
+    bgWrite(supabase.from("schedule_tasks").update({ scheduled_date: iso, position, carried_from: null, reminded: false }).eq("id", t.id), load);
+    const day = parseISODate(iso);
+    toast.success(`"${t.title}" עברה ליום ${DAYS_HE[day.getDay()]}`, {
+      action: { label: "למשימה", onClick: () => { setWeekStart(startOfWeek(day)); setSelected(day); } },
+    });
+  };
+  const assign = (t: Task, uid: string | null) => {
+    setTasks((prev) => prev.map((x) => (x.id === t.id ? { ...x, assigned_to: uid } : x)));
+    bgWrite(supabase.from("schedule_tasks").update({ assigned_to: uid }).eq("id", t.id), load);
+  };
+  /** Another one like it, the same day: without its checklist, a repeat link or a list twin. */
+  const duplicate = (t: Task) => {
+    const id = newId();
+    const row: Task = { ...t, id, is_done: false, carried_from: null, recurring_id: null, personal_task_id: null, reminded: false, position: positionFor(t.scheduled_date), created_at: new Date().toISOString() };
+    setTasks((prev) => [...prev, row]);
+    const { created_at: _c, ...insert } = row;
+    bgWrite(supabase.from("schedule_tasks").insert(insert), load);
+  };
+  const actionsFor = (t: Task): SheetAction[] => {
+    const todayIso = toISODate(new Date());
+    // From the task's day, or from today for one still waiting from an earlier day.
+    const from = parseISODate(t.scheduled_date < todayIso ? todayIso : t.scheduled_date);
+    const next = toISODate(addDays(from, 1));
+    const tomorrow = toISODate(addDays(new Date(), 1));
+    const nextWeek = toISODate(addDays(parseISODate(t.scheduled_date), 7));
+    return [
+      { label: next === tomorrow ? "העברה למחר" : `העברה ליום ${DAYS_HE[parseISODate(next).getDay()]}`, icon: <CalendarArrowDown />, run: () => moveTo(t, next) },
+      { label: "שבוע קדימה", icon: <CalendarRange />, hint: `ליום ${DAYS_HE[parseISODate(nextWeek).getDay()]} ${formatDayMonth(parseISODate(nextWeek))}`, run: () => moveTo(t, nextWeek) },
+      {
+        label: "שיוך ל…",
+        icon: <UserRound />,
+        hint: nameFor(t.assigned_to) || "לא משויכת",
+        options: [
+          ...members.map((m) => ({ label: m.profile?.display_name ?? "בן הבית", current: t.assigned_to === m.user_id, run: () => assign(t, m.user_id) })),
+          { label: "בלי שיוך", current: !t.assigned_to, run: () => assign(t, null) },
+        ],
+      },
+      { label: "שכפול", icon: <Copy />, hint: "עוד אחת כמוה, באותו יום", run: () => duplicate(t) },
+      { label: "עריכה", icon: <Pencil />, run: () => setEditTask(t) },
+      { label: "מחיקה", icon: <Trash2 />, danger: true, run: () => remove(t.id) },
+    ];
+  };
+
   const shownDay = useMemo(() => doneLast.sort(dayTasks, (t) => t.id, (t) => t.is_done), [dayTasks, doneLast.sort]);
   const dr = useDragReorder(shownDay, reorder);
   const byId = useMemo(() => new Map(dayTasks.map((t) => [t.id, t])), [dayTasks]);
@@ -242,7 +294,7 @@ export default function Schedule() {
             const who = nameFor(t.assigned_to);
             const carried = carriedLabel(t.carried_from, t.scheduled_date);
             return (
-              <div className="task-item" key={t.id} data-flip={t.id} ref={dr.setItemRef(t.id)} style={{ opacity: t.is_done ? 0.55 : 1, ...dr.itemStyle(t.id) }}>
+              <div className="task-item lp" key={t.id} data-flip={t.id} ref={dr.setItemRef(t.id)} style={{ opacity: t.is_done ? 0.55 : 1, ...dr.itemStyle(t.id) }} {...longPress(() => setMenuFor(t))}>
                 {dayTasks.length > 1 && (
                   <span className="nst-grip" {...dr.handleProps(t.id)} title="גרירה לסידור">
                     <GripVertical size={17} />
@@ -294,6 +346,7 @@ export default function Schedule() {
         </div>
       )}
 
+      {menuFor && <ActionSheet title={menuFor.title} actions={actionsFor(menuFor)} onClose={() => setMenuFor(null)} />}
       {(adding || editTask) && (
         <TaskModal
           homeId={homeId!}

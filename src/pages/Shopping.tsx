@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Plus, Minus, Repeat, ChefHat, Check, ListPlus, X, Eraser, ShoppingBasket, Trash2, ListFilter, Tag, ShoppingCart, Sparkles, Search, ExternalLink, ScanBarcode, Copy } from "lucide-react";
+import { Plus, Minus, Repeat, ChefHat, Check, ListPlus, X, Eraser, ShoppingBasket, Trash2, ListFilter, Tag, ShoppingCart, Sparkles, Search, ExternalLink, ScanBarcode, Copy, Store, PackageOpen, Archive, ArrowLeftRight, Pencil, PackagePlus } from "lucide-react";
+import ActionSheet, { type SheetAction } from "../components/ActionSheet";
+import ShopMode from "../components/ShopMode";
+import { useLongPress } from "../lib/longPress";
+import { isPantry, matchScanned, pantryOf, putOnList, shoppingOf, usedUp } from "../lib/pantry";
 import { AiButton, PickRow } from "../components/AiParts";
 import ListUpdate from "../components/ListUpdate";
 import BarcodeScanner from "../components/BarcodeScanner";
@@ -23,7 +27,7 @@ type List = Tables<"shopping_lists">;
 type Recurring = Tables<"recurring_shopping_items">;
 
 export default function Shopping() {
-  const { homeId } = useHome();
+  const { homeId, members } = useHome();
   const { user } = useAuth();
   // Open on what this phone showed last time; the network copy replaces it quietly.
   const [lists, setLists] = useState<List[]>(() => readCache<List[]>(homeId && `lists.${homeId}`) ?? []);
@@ -44,6 +48,12 @@ export default function Shopping() {
   // The items still to buy when the order began; they stay on screen as they're ticked.
   const [ordering, setOrdering] = useState<string[] | null>(null);
   const [scanning, setScanning] = useState(false);
+  // A product scanned on the pantry: used up, or one more at home?
+  const [pantryScan, setPantryScan] = useState<string | null>(null);
+  const [shopMode, setShopMode] = useState(false);
+  const [menuFor, setMenuFor] = useState<Item | null>(null);
+  const [renaming, setRenaming] = useState<Item | null>(null);
+  const longPress = useLongPress();
   const [showNewList, setShowNewList] = useState(false);
   const [grouped, setGrouped] = useState(() => localStorage.getItem("nestly.shopGrouped") === "1");
   const [customCats, setCustomCats] = useState<string[]>(() => readCache<string[]>(homeId && `cats.${homeId}`) ?? []);
@@ -334,6 +344,80 @@ export default function Shopping() {
     });
   };
 
+  const current = lists.find((l) => l.id === activeList) ?? null;
+  const inPantry = !!current && isPantry(current);
+  const pantryList = pantryOf(lists);
+  const shopList = shoppingOf(lists);
+  const undoToast = (undo: () => Promise<void>) => ({
+    label: "ביטול",
+    onClick: () => undo().then(loadItems, () => toast.error("לא הצלחנו לבטל")),
+  });
+
+  /** One of a pantry item is finished: one fewer at home, and it goes on the shopping list. */
+  const runUsedUp = async (item: Item) => {
+    if (!shopList || !homeId || !current) return;
+    flip();
+    setItems((prev) => (item.quantity <= 1 ? prev.filter((i) => i.id !== item.id) : prev.map((i) => (i.id === item.id ? { ...i, quantity: i.quantity - 1 } : i))));
+    try {
+      const r = await usedUp(item, shopList, { homeId, userId: user?.id ?? null });
+      toast.success(r.status === "already" ? `"${item.name}" כבר ב${shopList.name}` : `"${item.name}" נוסף ל${shopList.name}`, {
+        description: r.last ? `נגמר ב${current.name}` : `נשארו ${item.quantity - 1} ב${current.name}`,
+        action: undoToast(r.undo),
+      });
+    } catch (e) {
+      console.error("[nestly] used up failed", e);
+      toast.error("לא הצלחנו לעדכן. נסו שוב.");
+    }
+    loadItems();
+  };
+  /** Onto another list, merged with the same product there if it has it. */
+  const moveItem = async (item: Item, to: List) => {
+    if (!homeId) return;
+    flip();
+    setItems((prev) => prev.filter((i) => i.id !== item.id));
+    try {
+      const put = await putOnList(to, { homeId, userId: user?.id ?? null, name: item.name, quantity: item.quantity, category: item.category });
+      const { error } = await supabase.from("shopping_items").delete().eq("id", item.id);
+      if (error) throw error;
+      toast.success(`"${item.name}" עבר ל${to.name}`, {
+        action: undoToast(async () => {
+          await put.undo();
+          await supabase.from("shopping_items").insert(item);
+        }),
+      });
+    } catch (e) {
+      console.error("[nestly] move failed", e);
+      toast.error("לא הצלחנו להעביר. נסו שוב.");
+    }
+    loadItems();
+  };
+  /** Bought, and now at home: the pantry has one more (it stays ticked here). */
+  const toPantry = async (item: Item) => {
+    if (!pantryList || !homeId) return;
+    try {
+      const put = await putOnList(pantryList, { homeId, userId: user?.id ?? null, name: item.name, quantity: item.quantity, category: item.category });
+      toast.success(`"${item.name}" נכנס ל${pantryList.name}`, { action: undoToast(put.undo) });
+    } catch {
+      toast.error("לא הצלחנו לעדכן. נסו שוב.");
+    }
+  };
+  const rename = (item: Item, name: string) => {
+    const n = name.trim().replace(/\s+/g, " ");
+    if (!n || n === item.name) return;
+    setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, name: n } : i)));
+    bgWrite(supabase.from("shopping_items").update({ name: n }).eq("id", item.id), loadItems);
+    loadCatalog();
+  };
+  const actionsFor = (item: Item): SheetAction[] => [
+    ...(inPantry && shopList && current
+      ? [{ label: `נגמר · ל${shopList.name}`, icon: <PackageOpen />, hint: item.quantity > 1 ? `נשארו ${item.quantity - 1} ב${current.name}` : `יורד מ${current.name}`, run: () => runUsedUp(item) }]
+      : []),
+    ...(!inPantry && pantryList && item.is_checked ? [{ label: `הכנסה ל${pantryList.name}`, icon: <Archive />, hint: "נקנה ועכשיו בבית", run: () => toPantry(item) }] : []),
+    ...(lists.length > 1 ? [{ label: "העברה לרשימה אחרת", icon: <ArrowLeftRight />, options: lists.filter((l) => l.id !== activeList).map((l) => ({ label: l.name, run: () => moveItem(item, l) })) }] : []),
+    { label: "שינוי שם", icon: <Pencil />, run: () => setRenaming(item) },
+    { label: "מחיקה", icon: <Trash2 />, danger: true, run: () => remove(item.id) },
+  ];
+
   if (loading && !lists.length) return <FullPageSpinner />;
 
   const collator = new Intl.Collator("he");
@@ -366,7 +450,7 @@ export default function Shopping() {
   })();
 
   const renderRow = (item: Item) => (
-    <div className="nst-row shop-row" key={item.id} data-flip={item.id} style={{ opacity: item.is_checked ? 0.55 : 1 }}>
+    <div className="nst-row shop-row lp" key={item.id} data-flip={item.id} style={{ opacity: item.is_checked ? 0.55 : 1 }} {...longPress(() => setMenuFor(item))}>
       <button className={`nst-check ${item.is_checked ? "on" : ""}`} onClick={() => toggle(item)}>
         <Check size={14} />
       </button>
@@ -454,6 +538,11 @@ export default function Shopping() {
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
         <h1 className="page-title">קניות</h1>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+          {!inPantry && (
+            <button className="btn btn-sm btn-primary" onClick={() => setShopMode(true)} disabled={!items.length} title="מצב סופר: המסך דולק, לפי סדר המחלקות">
+              <Store size={15} /> בסופר
+            </button>
+          )}
           <button className={`btn btn-sm ${grouped ? "btn-primary" : ""}`} onClick={toggleGrouped} title="מיון לפי קטגוריה">
             <ListFilter size={15} /> קטגוריות
           </button>
@@ -666,9 +755,49 @@ export default function Shopping() {
           onClose={() => setScanning(false)}
           onFound={(found) => {
             setScanning(false);
+            // On the pantry a scan is about something at home: used up, or one more.
+            if (inPantry) return setPantryScan(found);
             setName(found);
             setQty(1);
           }}
+        />
+      )}
+      {pantryScan && current && homeId && (
+        <PantryScan
+          scanned={pantryScan}
+          pantry={current}
+          items={items}
+          shopList={shopList}
+          onUsedUp={(item) => {
+            setPantryScan(null);
+            runUsedUp(item);
+          }}
+          onAdd={async (name) => {
+            setPantryScan(null);
+            try {
+              const put = await putOnList(current, { homeId, userId: user?.id ?? null, name });
+              toast.success(put.status === "added" ? `"${name}" נוסף ל${current.name}` : `עוד אחד: "${name}"`, { action: undoToast(put.undo) });
+            } catch {
+              toast.error("לא הצלחנו לעדכן. נסו שוב.");
+            }
+            loadItems();
+            loadCatalog();
+          }}
+          onClose={() => setPantryScan(null)}
+        />
+      )}
+      {menuFor && <ActionSheet title={menuFor.name} actions={actionsFor(menuFor)} onClose={() => setMenuFor(null)} />}
+      {renaming && <RenameModal item={renaming} onSave={(n) => rename(renaming, n)} onClose={() => setRenaming(null)} />}
+      {shopMode && homeId && (
+        <ShopMode
+          items={items}
+          categories={allCategories}
+          homeId={homeId}
+          listName={current?.name ?? ""}
+          me={user?.id ?? null}
+          members={members}
+          onToggle={toggle}
+          onClose={() => setShopMode(false)}
         />
       )}
       {showRecurring && <RecurringModal homeId={homeId!} lists={lists} onClose={() => setShowRecurring(false)} />}
@@ -908,6 +1037,89 @@ function RecurringModal({ homeId, lists, onClose }: { homeId: string; lists: Lis
             </button>
           </div>
         ))}
+      </div>
+    </Modal>
+  );
+}
+
+/** A new name for a product on the list. */
+function RenameModal({ item, onSave, onClose }: { item: Item; onSave: (name: string) => void; onClose: () => void }) {
+  const [name, setName] = useState(item.name);
+  const save = () => {
+    onSave(name);
+    onClose();
+  };
+  return (
+    <Modal open onClose={onClose} title="שינוי שם" done={{ label: "שמירה", onClick: save, disabled: !name.trim() }}>
+      <div className="nst-fields">
+        <input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && name.trim() && save()} />
+      </div>
+    </Modal>
+  );
+}
+
+/**
+ * A barcode scanned on the pantry. The scan gives the catalogue's full name
+ * ("חלב תנובה 3% 1 ליטר"); the pantry says "חלב" — so the likely items are
+ * offered, best first, with any other one or a new product as a fallback. Then:
+ * used up (one fewer, onto the shopping list) or one more at home.
+ */
+function PantryScan({
+  scanned,
+  pantry,
+  items,
+  shopList,
+  onUsedUp,
+  onAdd,
+  onClose,
+}: {
+  scanned: string;
+  pantry: List;
+  items: Item[];
+  shopList: List | null;
+  onUsedUp: (item: Item) => void;
+  onAdd: (name: string) => void;
+  onClose: () => void;
+}) {
+  const here = items.filter((i) => !i.is_checked);
+  const likely = useMemo(() => matchScanned(scanned, here).slice(0, 4), [scanned, here]);
+  const [pick, setPick] = useState<string>(likely[0]?.id ?? "new");
+  const [newName, setNewName] = useState(scanned);
+  const chosen = here.find((i) => i.id === pick) ?? null;
+  const others = here.filter((i) => !likely.includes(i)).sort((a, b) => a.name.localeCompare(b.name, "he"));
+  return (
+    <Modal open onClose={onClose} title={`סריקה · ${pantry.name}`}>
+      <p className="section-sub" style={{ marginBottom: "0.75rem" }}>
+        נסרק: <b style={{ color: "var(--text-bright)" }}>{scanned}</b>
+      </p>
+      <div className="nst-group order-list" style={{ marginBottom: "0.75rem" }}>
+        {likely.map((i) => (
+          <PickRow key={i.id} kept={pick === i.id} onToggle={() => setPick(i.id)} title={i.name} tags={<span className="nst-tag">יש {i.quantity}</span>} />
+        ))}
+        <PickRow kept={pick === "new"} onToggle={() => setPick("new")} title="מוצר חדש במחסן" tags={likely.length ? undefined : <span className="nst-tag">לא מצאתי אותו ב{pantry.name}</span>} />
+      </div>
+      {pick === "new" ? (
+        <input style={{ marginBottom: "0.75rem" }} value={newName} onChange={(e) => setNewName(e.target.value)} aria-label="שם המוצר" placeholder="שם המוצר, למשל: חלב" />
+      ) : null}
+      {others.length > 0 && (
+        <select style={{ marginBottom: "0.9rem" }} value={likely.some((i) => i.id === pick) || pick === "new" ? "" : pick} onChange={(e) => e.target.value && setPick(e.target.value)}>
+          <option value="">מוצר אחר מ{pantry.name}…</option>
+          {others.map((i) => (
+            <option key={i.id} value={i.id}>
+              {i.name}
+            </option>
+          ))}
+        </select>
+      )}
+      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        {shopList && (
+          <button className="btn btn-primary btn-block" style={{ padding: 13 }} disabled={!chosen} onClick={() => chosen && onUsedUp(chosen)}>
+            <PackageOpen size={17} /> נגמר · ל{shopList.name}
+          </button>
+        )}
+        <button className="btn btn-block" style={{ padding: 13 }} disabled={!chosen && !newName.trim()} onClick={() => onAdd(chosen ? chosen.name : newName.trim())}>
+          <PackagePlus size={17} /> {chosen ? `עוד אחד ב${pantry.name}` : `הוספה ל${pantry.name}`}
+        </button>
       </div>
     </Modal>
   );
