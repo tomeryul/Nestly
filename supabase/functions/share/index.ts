@@ -21,6 +21,9 @@ const PER_HOUR = 30;
 // it is kept as shared and the app turns it into JPEG before the AI sees it.
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/heic", "image/heif"];
 
+/** One or more bare photo/file names, as iOS sends a picture through a Text field. */
+const FILE_NAME = /^(?:\s*(?:IMG_[A-Z]?\d+(?:\.\w{3,4})?|PHOTO-[\d-]+(?:\.\w{3,4})?|Screenshot[\w\- .,:]*?\.(?:png|jpe?g|heic)|[\w-]+\.(?:heic|heif|jpe?g|png|gif|webp)))+\s*$/i;
+
 /** The type from the bytes, for files that arrive without one (or as octet-stream). */
 function sniff(b: Uint8Array): string | null {
   if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "image/png";
@@ -65,7 +68,10 @@ async function readShare(req: Request): Promise<{ token: string; text: string; i
   for (const [key, value] of form.entries()) {
     if (key === "token") continue;
     if (typeof value === "string") {
-      if (value.trim()) text = [text, value].filter(Boolean).join("\n");
+      // A picture put in a Text field arrives as just its file name ("IMG_5890"): that's a
+      // Shortcut set up with the wrong field type, not something to add.
+      if (FILE_NAME.test(value.trim())) badType = "text-field";
+      else if (value.trim()) text = [text, value].filter(Boolean).join("\n");
       continue;
     }
     const file = value as File;
@@ -103,6 +109,8 @@ Deno.serve(async (req) => {
   if (!link) return reply(401, "קוד החיבור לא תקף. צרו קוד חדש בהגדרות של Nestly.");
 
   if (share.badType === "big") return reply(413, "התמונה גדולה מדי. נסו צילום מסך.");
+  if (share.badType === "text-field" && !share.image && !share.text.trim())
+    return reply(400, "הגיע רק שם הקובץ, בלי התמונה. בקיצור הדרך מחקו את השדה file והוסיפו אותו מחדש מסוג קובץ (File), עם Shortcut Input.");
   if (share.badType && !share.image && !share.text.trim()) return reply(415, "אפשר לשתף טקסט או תמונה. הסוג הזה לא נתמך.");
   const text = share.text.trim().slice(0, MAX_TEXT);
   // Usually the Shortcut's "file" field was added as Text, which turns a picture into nothing.
