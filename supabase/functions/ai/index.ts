@@ -163,7 +163,7 @@ Sort every part of it into exactly one of:
 
 People: "assignee" (schedule) and "owner" (tasks) use the person keys you are given. The speaker is the person marked as speaker. A task the speaker takes on ("אני צריך", "לי", "שלי") belongs to the speaker; one for a named person belongs to them; a schedule entry for a named person (pick up Noa, Noa's dentist) is assigned to whoever was named as the one who does it, or "" if nobody was. A task that is for the whole household rather than one person ("לתקן את הברז") is owner "general". When unsure, use the speaker for tasks and "" for schedule entries.
 
-Images may come with the message, or instead of it: screenshots of chats (a school or kindergarten parents' group, a family chat), an SMS or email about an appointment, an invitation, a handwritten or printed list, a note from the fridge, a bill, or a photo of a product. Take from them only what this household has to do or buy, with the days and times they give. A photo of a product or its packaging (in a shop, a cupboard, an empty box) means "buy this": one shopping item named as people would put it on a list — the kind of product, with the brand when it shows ("אטריות ביצים פטוצ'יני אסם", "שמנת מתוקה תנובה"), not every word on the label. A recipe means its ingredients go on the shopping list. Something addressed to all parents ("להביא 20 ש״ח", "יום כובעים") is the speaker's unless a person is named. A bill becomes a schedule entry to pay it on its due date. A shop receipt lists things already bought — don't put them on the shopping list. If an image holds nothing to act on, say so in "unclear".
+Images may come with the message, or instead of it: screenshots of chats (a school or kindergarten parents' group, a family chat), an SMS or email about an appointment, an invitation, a handwritten or printed list, a note from the fridge, a bill, or a photo of a product. Take from them only what this household has to do or buy, with the days and times they give. A photo of food or a household product, packaged or not (a box of pasta, two eggs, tomatoes, a bottle of shampoo), means "buy this": one shopping item per kind of thing shown, named as people would put it on a list — the kind of product, with the brand when a label shows it ("אטריות ביצים פטוצ'יני אסם", "ביצים"), not every word on the label. A recipe means its ingredients go on the shopping list. Something addressed to all parents ("להביא 20 ש״ח", "יום כובעים") is the speaker's unless a person is named. A bill becomes a schedule entry to pay it on its due date. A shop receipt lists things already bought — don't put them on the shopping list. If an image holds nothing to act on, say so in "unclear".
 
 Do not invent anything that was not asked for, and do not split one item into several. Anything you could not place goes, briefly and in Hebrew, in "unclear" — otherwise "unclear" is "".
 
@@ -174,7 +174,7 @@ function readImages(v: unknown): Anthropic.ImageBlockParam[] {
   return (Array.isArray(v) ? v : []).slice(0, 3).flatMap((im) => {
     const type = String((im as any)?.media_type ?? "");
     const data = String((im as any)?.data ?? "");
-    if (!/^image\/(jpeg|png|webp|gif)$/.test(type) || !data || data.length > 4_000_000 || !/^[A-Za-z0-9+/]+=*$/.test(data)) return [];
+    if (!/^image\/(jpeg|png|webp|gif)$/.test(type) || !data || data.length > 5_000_000 || !/^[A-Za-z0-9+/]+=*$/.test(data)) return [];
     return [{ type: "image" as const, source: { type: "base64" as const, media_type: type as "image/jpeg", data } }];
   });
 }
@@ -874,7 +874,7 @@ async function delivery({ sb, homeId, body, today, ask }: Ctx) {
 // the fraction of a cent.
 const SHARE = `Someone in an Israeli household shared something from their phone into their home app: a message, an email, a screenshot, or a photo. Decide what it means for the household and turn it into entries. Most shares are one of these:
 
-- A photo of a product or its packaging (in a shop, a cupboard, an empty box): they want to buy it. One shopping item, named as people put it on a list — the kind of product, with the brand when it shows ("אטריות ביצים פטוצ'יני אסם", "שמנת מתוקה תנובה"), not every word on the label.
+- A photo of food or a household product — packaged or not (a box of pasta, two eggs, tomatoes, a loaf of bread, a bottle of shampoo, an empty carton), in a shop, a fridge, a cupboard or on a counter: they want to buy it. One shopping item per kind of thing shown, named as people put it on a list — the kind of product, with the brand when a label shows it ("אטריות ביצים פטוצ'יני אסם", "שמנת מתוקה תנובה", "ביצים", "עגבניות"), not every word on the label. The quantity is what the list would say (1 pack, a carton of eggs), not how many you count in the photo. When a photo shows something you could buy and nothing else is asked, put it on the shopping list rather than adding nothing.
 - A shopping list (typed, handwritten, a photo of a note): each item to shopping.
 - A recipe (text, screenshot, a cookbook page): its ingredients to shopping, without spices and things every kitchen has (salt, oil, water) unless the list is only those.
 - A message about a parcel (shipped, waiting at a pickup point, locker or post office, to be collected): a delivery.

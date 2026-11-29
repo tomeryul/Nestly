@@ -153,16 +153,38 @@ async function readShare(req: Request): Promise<{ token: string; text: string; i
 
 const CATEGORIES = ["כללי", "ירקות ופירות", "מוצרי חלב", "בשר ודגים", "מאפייה", "יבשים", "קפואים", "ניקיון", "טואלטיקה"];
 
-/** A picture the AI can read: JPEG, at most 1568px on the long side (what the app sends too). */
+/** Width × height from a PNG or JPEG header, without decoding the picture. */
+function dimensions(b: Uint8Array, type: string): [number, number] | null {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  if (type === "image/png" && b.length > 24) return [v.getUint32(16), v.getUint32(20)];
+  if (type === "image/jpeg") {
+    for (let i = 2; i + 9 < b.length; ) {
+      if (b[i] !== 0xff) return null;
+      const marker = b[i + 1];
+      // SOF0..SOF15, except DHT (C4), JPG (C8) and DAC (CC), carry the frame size.
+      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) return [v.getUint16(i + 7), v.getUint16(i + 5)];
+      i += 2 + v.getUint16(i + 2);
+    }
+  }
+  return null;
+}
+
+/**
+ * A picture the AI can read. Most go as they are: the AI scales a large picture
+ * down itself, and decoding a 12-megapixel photo here runs past the function's
+ * CPU and memory limits (it was killed mid-request). Only a picture too heavy to
+ * send but small enough to decode is shrunk here; anything else is left to the
+ * app, which shrinks it on the phone. null: not readable here.
+ */
 async function forAi(bytes: Uint8Array, type: string): Promise<{ media_type: string; data: string } | null> {
   if (type === "image/heic" || type === "image/heif") return null; // no HEIC decoder here: the app (Safari) reads it
-  if (type === "image/png" || type === "image/jpeg") {
-    const img = await Image.decode(bytes);
-    const scale = Math.min(1, 1568 / Math.max(img.width, img.height));
-    if (scale < 1) img.resize(Math.round(img.width * scale), Math.round(img.height * scale));
-    return { media_type: "image/jpeg", data: toBase64(await img.encodeJPEG(85)) };
-  }
-  return bytes.length < 3_000_000 ? { media_type: type, data: toBase64(bytes) } : null;
+  if (bytes.length <= 3_600_000) return { media_type: type, data: toBase64(bytes) };
+  const size = type === "image/png" || type === "image/jpeg" ? dimensions(bytes, type) : null;
+  if (!size || size[0] * size[1] > 4_500_000) return null;
+  const img = await Image.decode(bytes);
+  const scale = Math.min(1, 1568 / Math.max(img.width, img.height));
+  if (scale < 1) img.resize(Math.round(img.width * scale), Math.round(img.height * scale));
+  return { media_type: "image/jpeg", data: toBase64(await img.encodeJPEG(85)) };
 }
 
 /** Today and the time in Israel, as the app would send them. */
