@@ -5,31 +5,12 @@ import { Modal } from "./ui";
 import { PickRow } from "./AiParts";
 import { aiErrorText, callAi } from "../lib/ai";
 import { imageFiles, shrinkImage, type AiImage } from "../lib/images";
-import { supabase } from "../lib/supabase";
-import { newId } from "../lib/optimistic";
-import { formatDayMonth, parseISODate, toISODate } from "../lib/dates";
+import { saveDeliveries, type DeliveryPlan } from "../lib/deliveries";
+import { formatDayMonth, parseISODate } from "../lib/dates";
 
 const MAX_IMAGES = 3;
 
-export type DeliveryPlan = {
-  name: string;
-  existing_id: string | null;
-  existing_name: string | null;
-  arrived: boolean;
-  point_id: string | null;
-  point_name: string | null;
-  new_point: { name: string; location: string | null; hold_days: number | null } | null;
-  code: string | null;
-  arrived_on: string | null;
-  return_by: string | null;
-  hold_days: number | null;
-};
-
-const addDaysIso = (iso: string, days: number) => {
-  const d = parseISODate(iso);
-  d.setDate(d.getDate() + days);
-  return toISODate(d);
-};
+export type { DeliveryPlan };
 
 /**
  * Add parcels from an SMS, email or notification, as a screenshot or pasted
@@ -43,7 +24,6 @@ export default function DeliveryAi({
   userId,
   position,
   pointCount,
-  initial,
   onClose,
   onDone,
 }: {
@@ -51,17 +31,15 @@ export default function DeliveryAi({
   userId: string | null;
   position: number;
   pointCount: number;
-  /** Already read (something shared from the iPhone): opens on the review. */
-  initial?: { text: string; images: AiImage[]; plan: { deliveries: DeliveryPlan[]; unclear: string } };
   onClose: () => void;
   onDone: () => void;
 }) {
-  const [text, setText] = useState(initial?.text ?? "");
-  const [images, setImages] = useState<AiImage[]>(initial?.images ?? []);
+  const [text, setText] = useState("");
+  const [images, setImages] = useState<AiImage[]>([]);
   const [reading, setReading] = useState(false);
-  const [stage, setStage] = useState<"write" | "thinking" | "review" | "saving">(initial ? "review" : "write");
+  const [stage, setStage] = useState<"write" | "thinking" | "review" | "saving">("write");
   const [error, setError] = useState("");
-  const [plan, setPlan] = useState<{ deliveries: DeliveryPlan[]; unclear: string } | null>(initial?.plan ?? null);
+  const [plan, setPlan] = useState<{ deliveries: DeliveryPlan[]; unclear: string } | null>(null);
   const [skipped, setSkipped] = useState<Set<number>>(() => new Set());
   const fileInput = useRef<HTMLInputElement | null>(null);
 
@@ -111,36 +89,7 @@ export default function DeliveryAi({
     if (!kept.length) return;
     setStage("saving");
     try {
-      // New pickup points first, once each, so two parcels at one new locker share it.
-      const created = new Map<string, { id: string; hold: number }>();
-      let pointAt = pointCount;
-      for (const d of kept) {
-        if (!d.arrived || d.point_id || !d.new_point || created.has(d.new_point.name)) continue;
-        const id = newId();
-        const hold = d.new_point.hold_days ?? 3;
-        const { error: e } = await supabase.from("pickup_points").insert({ id, home_id: homeId, name: d.new_point.name, location: d.new_point.location, hold_days: hold, position: pointAt++ });
-        if (e) throw e;
-        created.set(d.new_point.name, { id, hold });
-      }
-      let at = position;
-      for (const d of kept) {
-        const made = d.new_point ? created.get(d.new_point.name) : undefined;
-        const pointId = d.arrived ? d.point_id ?? made?.id ?? null : null;
-        const arrivedOn = d.arrived_on ?? toISODate(new Date());
-        const hold = d.hold_days ?? made?.hold ?? 3;
-        // At a pickup point: stage 1, and the return clock runs from the day it arrived.
-        const arrival = pointId ? { stage: 1, pickup_point_id: pointId, arrived_on: arrivedOn, return_by: d.return_by ?? addDaysIso(arrivedOn, hold) } : {};
-        const code = d.code ? { pickup_code: d.code } : {};
-        if (d.existing_id) {
-          // Already listed: it keeps its own name; only what the message adds changes.
-          if (!pointId && !d.code) continue;
-          const { error: e } = await supabase.from("deliveries").update({ ...arrival, ...code }).eq("id", d.existing_id);
-          if (e) throw e;
-        } else {
-          const { error: e } = await supabase.from("deliveries").insert({ id: newId(), home_id: homeId, name: d.name, stage: 0, position: at++, created_by: userId, ...arrival, ...code });
-          if (e) throw e;
-        }
-      }
+      await saveDeliveries(kept, { homeId, userId, position, pointCount });
       toast.success(kept.length === 1 ? "המשלוח עודכן" : `עודכנו ${kept.length} משלוחים`);
       onDone();
     } catch (e) {
