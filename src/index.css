@@ -335,18 +335,22 @@ input[type="date"], input[type="time"] { -webkit-appearance: none; appearance: n
 .next-action-kicker { font-size: var(--t-footnote); font-weight: 400; letter-spacing: 0; opacity: 0.7; margin-bottom: 2px; }
 .next-action-title { font-family: var(--font-display); font-size: var(--t-title3); font-weight: 600; line-height: 1.25; color: var(--accent-ink); }
 .next-action-cta { background: var(--accent); color: var(--on-accent); border: none; min-height: 36px; padding: 8px 16px; border-radius: var(--r-capsule); font: 600 var(--t-footnote) var(--font-body); cursor: pointer; white-space: nowrap; flex: none; }
+.next-action-close { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin-inline: -6px -8px; border: none; border-radius: var(--r-capsule); background: transparent; color: inherit; opacity: 0.6; cursor: pointer; position: relative; }
+.next-action-close::after { content: ''; position: absolute; inset: -6px; }
+.next-action-close svg { width: 17px; height: 17px; }
 .next-action.is-calm { background: var(--surface); box-shadow: inset 0 0 0 1px var(--sep); }
 .next-action.is-calm .next-action-title { color: var(--text-bright); }
 .next-action.is-calm .next-action-ico { color: var(--accent); }
 
 /* stat / category tiles */
-.section-overview { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-.sec-tile { border-radius: 16px; padding: 14px 14px 12px; background: var(--cat-bg, var(--surface-3)); color: var(--cat-fg, var(--text-2)); display: flex; flex-direction: column; gap: 4px; cursor: pointer; min-height: 92px; border: 1px solid transparent; text-align: right; transition: transform var(--press) var(--ease-out); }
+.section-overview { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.sec-tile { border-radius: 16px; padding: 10px 10px 9px; background: var(--cat-bg, var(--surface-3)); color: var(--cat-fg, var(--text-2)); display: flex; flex-direction: column; gap: 3px; cursor: pointer; min-height: 64px; border: 1px solid transparent; text-align: right; transition: transform var(--press) var(--ease-out); min-width: 0; }
 .sec-tile:active { transform: scale(0.975); }
-.sec-tile-ico { opacity: .8; margin-bottom: 2px; }
-.sec-tile-ico svg { width: 20px; height: 20px; }
-.sec-tile-count { font-family: var(--font-display); font-size: var(--t-title1); font-weight: 600; line-height: 1; margin-top: auto; }
-.sec-tile-label { font-size: var(--t-footnote); font-weight: 500; opacity: 0.85; }
+.sec-tile-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.sec-tile-ico { opacity: .8; display: flex; }
+.sec-tile-ico svg { width: 18px; height: 18px; }
+.sec-tile-count { font-family: var(--font-display); font-size: var(--t-title2); font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.sec-tile-label { font-size: var(--t-caption); font-weight: 500; opacity: 0.9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* task item */
 .task-item { background: var(--surface); padding: 11px 14px; border-radius: var(--radius); display: flex; gap: 12px; align-items: center; min-height: var(--tap); box-shadow: inset 0 0 0 1px var(--sep); }
@@ -1009,3 +1013,30 @@ input, textarea, p, li, h1, h2, h3, .nst-card-title, .page-title {
 .shop-mode-row.is-in .shop-mode-name { text-decoration: line-through; }
 .shop-mode-qty { flex: none; font: 700 18px var(--font-body); color: var(--accent-ink); }
 .shop-mode-new { background: var(--info-soft); color: var(--info); }
+
+/* ── swipe to delete (lib/swipeDelete) ──
+   The row slides toward its trailing edge (left in Hebrew); the red action
+   fills exactly the gap it leaves, riding along as the row's own ::after (::before is its hairline). */
+.swipe-row { position: relative; touch-action: pan-y; }
+.swipe-row::after {
+  content: "מחיקה";
+  position: absolute; top: 0; bottom: 0; inset-inline-start: 100%;
+  width: var(--swipe, 0px);
+  display: flex; align-items: center; justify-content: center;
+  background: var(--danger); color: #fff;
+  font: 600 15px var(--font-body); white-space: nowrap; overflow: hidden;
+  pointer-events: none;
+}
+.swipe-row:not([data-swiping])::after { width: 0; }
+.swipe-row[data-swiping] { z-index: 1; }
+.nst-group:has(> .swipe-row), .swipe-list { overflow-x: clip; }
+.swipe-row[data-settling]::after { transition: width 260ms cubic-bezier(0.2, 0.9, 0.3, 1); }
+/* Touch screens delete by swiping (and edit by tapping), so these row buttons
+   only show where there's a mouse to hover with. */
+@media not all and (hover: hover) and (pointer: fine) { .nst-del-desk { display: none; } }
+/* A page's row of actions: one line that scrolls sideways on a narrow phone and
+   bleeds to the screen edges, so it never wraps into a second row. */
+.toolbar-strip { display: flex; gap: 8px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; flex: 0 0 calc(100% + 2 * var(--sp-4, 16px)); margin-inline: calc(-1 * var(--sp-4, 16px)); padding-inline: var(--sp-4, 16px); padding-block: 2px; }
+.toolbar-strip::-webkit-scrollbar { display: none; }
+.toolbar-strip > * { flex: none; }
+@media (min-width: 700px) { .toolbar-strip { flex: 0 1 auto; margin-inline: 0; padding-inline: 0; } }
