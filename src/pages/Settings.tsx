@@ -11,9 +11,9 @@ import { THEMES, getTheme, onThemeChange, setTheme, type ThemeKey } from "../lib
 import { Modal } from "../components/ui";
 import AiUsageCard from "../components/AiUsageCard";
 import ShareSetupCard from "../components/ShareSetupCard";
-import MemberAvatar from "../components/MemberAvatar";
 import type { Tables } from "../types/database";
 
+const AVATAR_BG = ["var(--accent)", "var(--cat-3-fg)", "var(--cat-5-fg)", "var(--cat-7-fg)", "var(--cat-4-fg)"];
 
 export default function Settings() {
   const { homeId, homeName, members, isOwner, refresh } = useHome();
@@ -160,7 +160,7 @@ export default function Settings() {
           {members.map((m, idx) => (
             <div key={m.id} style={{ display: "flex", flexDirection: "column", gap: 9, paddingBottom: 14, borderBottom: idx < members.length - 1 ? "1px solid var(--border)" : "none" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 11 }}>
-                <MemberAvatar userId={m.user_id} size={38} />
+                <span className="nst-avatar" style={{ background: AVATAR_BG[idx % AVATAR_BG.length] }}>{(m.profile?.display_name || "?").charAt(0)}</span>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <p style={{ font: "400 17px var(--font-body)", color: "var(--text-bright)" }}>
                     {m.profile?.display_name ?? "חבר"}
