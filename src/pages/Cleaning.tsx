@@ -13,6 +13,7 @@ import { reinsert, removeWithUndo } from "../lib/undo";
 import { bgWrite, newId } from "../lib/optimistic";
 import { exportChecklistPdf } from "../lib/checklistPdf";
 import type { Tables } from "../types/database";
+import { Sticker } from "../components/Stickers";
 
 type CleaningTask = Tables<"cleaning_tasks">;
 type Room = Tables<"cleaning_rooms">;
@@ -229,7 +230,10 @@ export default function Cleaning() {
   return (
     <section className="tab-content" style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-        <h1 className="page-title">ניקיון</h1>
+        <span className="page-title-group">
+          <h1 className="page-title">ניקיון</h1>
+          <Sticker name="bubbles" size={36} />
+        </span>
         <button className="btn btn-sm" onClick={exportSheet} disabled={exporting} title="הורדת דף PDF להדפסה">
           <Printer size={15} /> {exporting ? "מכין…" : "הורדת PDF"}
         </button>

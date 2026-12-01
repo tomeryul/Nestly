@@ -15,6 +15,7 @@ import { exportMenuPdf, type MenuLine } from "../lib/menuPdf";
 import { bgWrite, newId } from "../lib/optimistic";
 import { aiCategory, knownCategory } from "../lib/categorize";
 import type { Tables } from "../types/database";
+import { Sticker } from "../components/Stickers";
 
 type Dish = Tables<"dishes">;
 type Ingredient = Tables<"dish_ingredients">;
@@ -27,7 +28,10 @@ export default function Cooking() {
   const [tab, setTab] = useState<"week" | "dishes">("week");
   return (
     <section className="tab-content" style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-      <h1 className="page-title">בישולים</h1>
+      <div className="page-head">
+        <h1 className="page-title">בישולים</h1>
+        <Sticker name="pot" size={42} />
+      </div>
       <div className="nst-seg">
         <SegLens />
         <button className={tab === "week" ? "active" : ""} onClick={() => setTab("week")}>

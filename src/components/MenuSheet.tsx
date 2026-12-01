@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { NavLink } from "react-router-dom";
 import { Check, Menu, MessageCircleQuestion, SlidersHorizontal, Sparkles } from "lucide-react";
-import { NAV, navItem, type NavItem } from "../lib/nav";
+import { NAV, navItem, sectionTone, type NavItem } from "../lib/nav";
 import { Modal } from "./ui";
 import type { AssistantTab } from "./QuickAdd";
 
@@ -47,7 +47,7 @@ export default function MenuSheet({
             {NAV.map(({ to, label, icon: Icon }) => {
               const picked = bottom.includes(to);
               return (
-                <button key={to} className="menu-item" aria-pressed={picked} disabled={picked ? last : full} onClick={() => toggle(to)}>
+                <button key={to} className={`menu-item tone-${sectionTone(to)}`} aria-pressed={picked} disabled={picked ? last : full} onClick={() => toggle(to)}>
                   <span className={`nst-check ${picked ? "on" : ""}`} aria-hidden>
                     <Check size={12} />
                   </span>
@@ -78,7 +78,7 @@ export default function MenuSheet({
 
           <nav className="menu-list" aria-label="כל הסקשנים">
             {NAV.map(({ to, label, icon: Icon, end }) => (
-              <NavLink key={to} to={to} end={end} onClick={onClose} className={({ isActive }) => `menu-item ${isActive ? "is-current" : ""}`}>
+              <NavLink key={to} to={to} end={end} onClick={onClose} className={({ isActive }) => `menu-item tone-${sectionTone(to)} ${isActive ? "is-current" : ""}`}>
                 <Icon />
                 <span className="menu-item-label">{label}</span>
               </NavLink>

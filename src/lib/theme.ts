@@ -1,8 +1,8 @@
 export type ThemeKey = "garden" | "garden-night" | "warm-dark" | "warm-light" | "cool-dark" | "midnight";
 
 export const THEMES: { key: ThemeKey; name: string; swatches: [string, string, string]; bg: string }[] = [
-  { key: "garden", name: "גן", swatches: ["#f5f1e6", "#5a8a5e", "#d8e9d3"], bg: "#f5f1e6" },
-  { key: "garden-night", name: "לילה", swatches: ["#1f1c19", "#8fbf86", "#2a3826"], bg: "#161412" },
+  { key: "garden", name: "חדר משחקים", swatches: ["#faf6f0", "#5d4bcb", "#ee7a5f"], bg: "#faf6f0" },
+  { key: "garden-night", name: "לילה", swatches: ["#23202e", "#7d6ae0", "#f2d38a"], bg: "#17151f" },
   { key: "warm-dark", name: "ורד", swatches: ["#f7f4f5", "#c98a9b", "#f4e3e9"], bg: "#f7f4f5" },
   { key: "warm-light", name: "שמיים", swatches: ["#f2f5f7", "#6fa3c0", "#def0f8"], bg: "#f2f5f7" },
   { key: "cool-dark", name: "עלה", swatches: ["#f3f6f2", "#7faa84", "#e6f0e7"], bg: "#f3f6f2" },
@@ -24,7 +24,7 @@ const EVENT = "nestly:theme";
 
 export function applyTheme(t: ThemeKey) {
   document.documentElement.dataset.theme = t;
-  const bg = THEMES.find((x) => x.key === t)?.bg ?? "#f5f1e6";
+  const bg = THEMES.find((x) => x.key === t)?.bg ?? "#faf6f0";
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bg);
   // The theme can change without any navigation (system appearance, Settings),
   // so anything that displays it listens rather than re-reading on route change.
