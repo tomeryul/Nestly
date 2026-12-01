@@ -7,7 +7,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"
     />
-    <meta name="theme-color" content="#f5f1e6" />
+    <meta name="theme-color" content="#faf6f0" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <script>
@@ -18,7 +18,7 @@
         var t = null;
         try { t = localStorage.getItem("nestly.theme"); } catch (e) {}
         if (!t) t = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "garden-night" : "garden";
-        var bg = { garden: "#f5f1e6", "garden-night": "#161412", "warm-dark": "#f7f4f5", "warm-light": "#f2f5f7", "cool-dark": "#f3f6f2", midnight: "#f5f4f8" }[t] || "#f5f1e6";
+        var bg = { garden: "#faf6f0", "garden-night": "#17151f", "warm-dark": "#f7f4f5", "warm-light": "#f2f5f7", "cool-dark": "#f3f6f2", midnight: "#f5f4f8" }[t] || "#faf6f0";
         document.documentElement.dataset.theme = t;
         document.querySelector('meta[name="theme-color"]').setAttribute("content", bg);
         document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]').setAttribute("content", t === "garden-night" ? "black" : "default");

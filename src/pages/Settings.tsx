@@ -12,8 +12,11 @@ import { Modal } from "../components/ui";
 import AiUsageCard from "../components/AiUsageCard";
 import ShareSetupCard from "../components/ShareSetupCard";
 import type { Tables } from "../types/database";
+import { Sticker } from "../components/Stickers";
+import { personTone } from "../lib/people";
 
-const AVATAR_BG = ["var(--accent)", "var(--cat-3-fg)", "var(--cat-5-fg)", "var(--cat-7-fg)", "var(--cat-4-fg)"];
+/** A person's avatar in their own colour (the deep shade, so the white initial stays readable). */
+const avatarBg = (members: { user_id: string; created_at?: string | null }[], userId: string | null | undefined) => `var(--${personTone(members, userId)}-btn)`;
 
 export default function Settings() {
   const { homeId, homeName, members, isOwner, refresh } = useHome();
@@ -102,12 +105,15 @@ export default function Settings() {
 
   return (
     <section className="tab-content" style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
-      <h1 className="page-title">הגדרות</h1>
+      <div className="page-head">
+        <h1 className="page-title">הגדרות</h1>
+        <Sticker name="gear" size={42} />
+      </div>
 
       {/* profile */}
       <div className="nst-card">
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <span className="nst-avatar" style={{ width: 46, height: 46, fontSize: 18 }}>{(displayName || "?").charAt(0)}</span>
+          <span className="nst-avatar" style={{ width: 46, height: 46, fontSize: 18, background: avatarBg(members, user?.id) }}>{(displayName || "?").charAt(0)}</span>
           <div style={{ flex: 1, minWidth: 0 }}>
             <p style={{ font: "400 17px var(--font-body)", color: "var(--text-bright)" }}>{displayName || "ללא שם"}</p>
             <p style={{ fontSize: 12, color: "var(--text-muted)" }}>{user?.email}</p>
@@ -160,7 +166,7 @@ export default function Settings() {
           {members.map((m, idx) => (
             <div key={m.id} style={{ display: "flex", flexDirection: "column", gap: 9, paddingBottom: 14, borderBottom: idx < members.length - 1 ? "1px solid var(--border)" : "none" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 11 }}>
-                <span className="nst-avatar" style={{ background: AVATAR_BG[idx % AVATAR_BG.length] }}>{(m.profile?.display_name || "?").charAt(0)}</span>
+                <span className="nst-avatar" style={{ background: avatarBg(members, m.user_id) }}>{(m.profile?.display_name || "?").charAt(0)}</span>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <p style={{ font: "400 17px var(--font-body)", color: "var(--text-bright)" }}>
                     {m.profile?.display_name ?? "חבר"}

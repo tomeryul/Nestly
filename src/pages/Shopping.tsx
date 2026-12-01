@@ -21,6 +21,30 @@ import { searchCatalog } from "../lib/products";
 import { aiCategory, knownCategory } from "../lib/categorize";
 import { fetchStores, getStoreId, getStoreName, priceMany, setStoreId, setStoreName, type PriceItem, type PriceStore } from "../lib/prices";
 import type { Tables } from "../types/database";
+import { Sticker } from "../components/Stickers";
+import { Carrot, Milk, Fish, Croissant, Wheat, Snowflake, SprayCan, Bath, type LucideIcon } from "lucide-react";
+import type { Tone } from "../lib/nav";
+
+/** A department's symbol and colour, for the headers of the grouped list. */
+const CATEGORY_LOOK: Record<string, { icon: LucideIcon; tone: Tone }> = {
+  "ירקות ופירות": { icon: Carrot, tone: "mint" },
+  "מוצרי חלב": { icon: Milk, tone: "sky" },
+  "בשר ודגים": { icon: Fish, tone: "coral" },
+  "מאפייה": { icon: Croissant, tone: "tang" },
+  "יבשים": { icon: Wheat, tone: "sun" },
+  "קפואים": { icon: Snowflake, tone: "teal" },
+  "ניקיון": { icon: SprayCan, tone: "grape" },
+  "טואלטיקה": { icon: Bath, tone: "gum" },
+};
+function CategoryIcon({ name }: { name: string }) {
+  const look = CATEGORY_LOOK[name] ?? { icon: ShoppingBasket, tone: "slate" as Tone };
+  const Icon = look.icon;
+  return (
+    <span className={`shop-cat-ico tone-${look.tone}`} aria-hidden>
+      <Icon />
+    </span>
+  );
+}
 
 type Item = Tables<"shopping_items">;
 type List = Tables<"shopping_lists">;
@@ -535,27 +559,28 @@ export default function Shopping() {
 
   return (
     <section className="tab-content" style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+      <div className="page-head">
         <h1 className="page-title">קניות</h1>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
-          {!inPantry && (
-            <button className="btn btn-sm btn-primary" onClick={() => setShopMode(true)} disabled={!items.length} title="מצב סופר: המסך דולק, לפי סדר המחלקות">
-              <Store size={15} /> בסופר
-            </button>
-          )}
-          <button className={`btn btn-sm ${grouped ? "btn-primary" : ""}`} onClick={toggleGrouped} title="מיון לפי קטגוריה">
-            <ListFilter size={15} /> קטגוריות
+        <Sticker name="cart" size={44} />
+      </div>
+      <div className="shop-actions">
+        {!inPantry && (
+          <button className="btn btn-sm btn-primary" onClick={() => setShopMode(true)} disabled={!items.length} title="מצב סופר: המסך דולק, לפי סדר המחלקות">
+            <Store size={15} /> בסופר
           </button>
-          <button className="btn btn-sm" onClick={() => loadPrices(items)} disabled={pricing || items.length === 0} title="מחירים מקינג סטור">
-            <Tag size={15} /> {pricing ? "טוען…" : "מחירים"}
-          </button>
-          <button className="btn btn-sm" onClick={() => setShowRecurring(true)}>
-            <Repeat size={15} /> קבועים
-          </button>
-          <button className="btn btn-sm" onClick={() => setOrdering(items.filter((i) => !i.is_checked).map((i) => i.id))} disabled={!items.some((i) => !i.is_checked)} title="הזמנה ברמי לוי אונליין">
-            <ShoppingCart size={15} /> הזמנה
-          </button>
-        </div>
+        )}
+        <button className={`btn btn-sm shop-act-cat ${grouped ? "btn-primary" : ""}`} onClick={toggleGrouped} title="מיון לפי קטגוריה" aria-pressed={grouped}>
+          <ListFilter size={15} /> קטגוריות
+        </button>
+        <button className="btn btn-sm shop-act-price" onClick={() => loadPrices(items)} disabled={pricing || items.length === 0} title="מחירים מקינג סטור">
+          <Tag size={15} /> {pricing ? "טוען…" : "מחירים"}
+        </button>
+        <button className="btn btn-sm shop-act-rec" onClick={() => setShowRecurring(true)}>
+          <Repeat size={15} /> קבועים
+        </button>
+        <button className="btn btn-sm shop-act-order" onClick={() => setOrdering(items.filter((i) => !i.is_checked).map((i) => i.id))} disabled={!items.some((i) => !i.is_checked)} title="הזמנה ברמי לוי אונליין">
+          <ShoppingCart size={15} /> הזמנה
+        </button>
       </div>
 
       <div style={{ display: "flex", gap: 8, overflowX: "auto", paddingBottom: 3 }}>
@@ -564,7 +589,7 @@ export default function Shopping() {
             {l.name}
           </button>
         ))}
-        <button className="nst-chip" style={{ color: "var(--accent)" }} onClick={() => setShowNewList(true)}>
+        <button className="nst-chip chip-add" onClick={() => setShowNewList(true)}>
           <ListPlus size={14} /> רשימה
         </button>
       </div>
@@ -581,7 +606,7 @@ export default function Shopping() {
             onBlur={() => setTimeout(() => setFocused(false), 150)}
             onKeyDown={(e) => e.key === "Enter" && addItem()}
           />
-          <button className="btn" style={{ padding: "0 14px", flex: "none" }} onClick={() => setScanning(true)} aria-label="סריקת ברקוד" title="סריקת ברקוד">
+          <button className="btn shop-scan" style={{ flex: "none" }} onClick={() => setScanning(true)} aria-label="סריקת ברקוד" title="סריקת ברקוד">
             <ScanBarcode size={20} />
           </button>
         </div>
@@ -668,8 +693,8 @@ export default function Shopping() {
 
       {Object.keys(priceMap).length > 0 && (
         <div className="next-action is-calm">
-          <span className="next-action-ico">
-            <Tag />
+          <span className="next-action-ico is-sticker">
+            <Sticker name="priceTag" size={42} />
           </span>
           <div className="next-action-body">
             <div className="next-action-kicker">קינג סטור{storeName ? ` · ${storeName}` : ""}</div>
@@ -710,6 +735,7 @@ export default function Shopping() {
           {groupedSections.map(([cat, catItems]) => (
             <div key={cat}>
               <div className="nst-group-header" data-flip={`h:${cat}`}>
+                <CategoryIcon name={cat} />
                 {cat} · {catItems.length}
               </div>
               <div className="nst-group">{catItems.map(renderRow)}</div>

@@ -24,6 +24,27 @@ export const NAV: NavItem[] = [
 
 export const navItem = (to: string) => NAV.find((n) => n.to === to);
 
+/**
+ * Every section owns a colour, like a list in Reminders: it tints the tab bar's
+ * lens, the section's buttons and its menu row. The names are the colour
+ * families in playroom.css.
+ */
+export type Tone = "coral" | "sun" | "mint" | "tang" | "sky" | "grape" | "gum" | "teal" | "slate";
+const SECTION_TONE: Record<string, Tone> = {
+  home: "coral",
+  shopping: "mint",
+  cooking: "tang",
+  cleaning: "sky",
+  laundry: "teal",
+  schedule: "grape",
+  personal: "gum",
+  deliveries: "sun",
+  settings: "slate",
+};
+/** "/shopping" → "shopping", "/" → "home". */
+export const sectionKey = (to: string) => (to === "/" ? "home" : to.replace(/^\//, "").split("/")[0]);
+export const sectionTone = (to: string): Tone => SECTION_TONE[sectionKey(to)] ?? "grape";
+
 /** How many sections sit in the bottom bar on a phone: two each side of the menu button. */
 export const BOTTOM_MAX = 4;
 

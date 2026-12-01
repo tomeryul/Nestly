@@ -1,16 +1,17 @@
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Home, ChevronDown, Moon, Sun, Menu, Sparkles } from "lucide-react";
 import type { ReactNode } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useHome } from "../context/HomeContext";
 import { useAuth } from "../context/AuthContext";
 import NotificationBell from "./NotificationBell";
 import { isNight, onThemeChange, toggleNight } from "../lib/theme";
-import { NAV, BOTTOM_MAX, getBottomNav, setBottomNav, navItem } from "../lib/nav";
+import { NAV, BOTTOM_MAX, getBottomNav, setBottomNav, navItem, sectionKey, sectionTone } from "../lib/nav";
 import MenuSheet from "./MenuSheet";
 import QuickAdd, { ASSISTANT_EVENT, type AssistantTab } from "./QuickAdd";
 import ShareInbox from "./ShareInbox";
 import { useTabLens } from "../lib/tabLens";
+import { StickerDefs } from "./Stickers";
 
 
 export default function Layout() {
@@ -56,6 +57,27 @@ export default function Layout() {
 
   useTabLens(tabsRef, lensRef, [location.pathname, bottom]);
 
+  // Each section has a colour (the tab bar's lens, the screen's buttons): the
+  // root carries the current one, set before paint so nothing flashes.
+  const section = NAV.find((n) => (n.end ? location.pathname === "/" : location.pathname.startsWith(n.to)));
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    if (section) {
+      root.dataset.section = sectionKey(section.to);
+      root.dataset.tone = sectionTone(section.to);
+    } else {
+      delete root.dataset.section;
+      delete root.dataset.tone;
+    }
+  }, [section]);
+  useLayoutEffect(
+    () => () => {
+      delete document.documentElement.dataset.section;
+      delete document.documentElement.dataset.tone;
+    },
+    [],
+  );
+
   useEffect(() => {
     const content = contentRef.current;
     const bar = barRef.current;
@@ -90,13 +112,14 @@ export default function Layout() {
     };
   }, [location.pathname]);
 
-  const current = NAV.find((n) => (n.end ? location.pathname === "/" : location.pathname.startsWith(n.to)));
+  const current = section;
   const me = members.find((m) => m.user_id === user?.id);
   const meName = me?.profile?.display_name ?? "אני";
   const initial = (meName || "?").charAt(0);
 
   return (
     <div className="nst-root" dir="rtl">
+      <StickerDefs />
       <div className="nst-shell">
         {/* sidebar (desktop) */}
         <aside className="nst-sidebar">
@@ -119,7 +142,7 @@ export default function Layout() {
           </div>
           <nav className="nst-nav">
             {NAV.map(({ to, label, icon: Icon, end }) => (
-              <NavLink key={to} to={to} end={end} className={({ isActive }) => `nst-nav-item ${isActive ? "active" : ""}`}>
+              <NavLink key={to} to={to} end={end} className={({ isActive }) => `nst-nav-item tone-${sectionTone(to)} ${isActive ? "active" : ""}`}>
                 <Icon /> <span>{label}</span>
               </NavLink>
             ))}
@@ -149,8 +172,11 @@ export default function Layout() {
             <div style={{ flex: 1 }} />
             <div className="nst-topbar-home">
               <button className="nst-chip nst-glass" title={homeName ?? undefined} onClick={() => homes.length > 1 && setSwitcher((s) => !s)}>
-                {homes.length > 1 && <ChevronDown size={14} />}
+                <span className="nst-chip-roof" aria-hidden>
+                  <Home />
+                </span>
                 <span className="nst-chip-label" dir="auto">{homeName ?? "הבית שלי"}</span>
+                {homes.length > 1 && <ChevronDown className="nst-chip-chev" />}
               </button>
               {switcher && (
                 <div className="nst-dropdown">
@@ -212,7 +238,7 @@ export default function Layout() {
               if (!item) return null;
               const Icon = item.icon;
               return (
-                <NavLink key={path} to={path} end={item.end} className={({ isActive }) => `nst-bn ${isActive ? "active" : ""}`}>
+                <NavLink key={path} to={path} end={item.end} className={({ isActive }) => `nst-bn tone-${sectionTone(path)} ${isActive ? "active" : ""}`}>
                   <Icon />
                   <span>{item.label}</span>
                 </NavLink>

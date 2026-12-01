@@ -12,6 +12,7 @@ import { formatTime, toISODate } from "../lib/dates";
 import type { Tables } from "../types/database";
 import DeliveryAi from "../components/DeliveryAi";
 import { AiButton } from "../components/AiParts";
+import { Sticker } from "../components/Stickers";
 
 type Point = Tables<"pickup_points">;
 type Delivery = Tables<"deliveries">;
@@ -323,7 +324,10 @@ export default function Deliveries() {
 
   return (
     <section className="tab-content" style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-      <h1 className="page-title">משלוחים</h1>
+      <div className="page-head">
+        <h1 className="page-title">משלוחים</h1>
+        <Sticker name="parcel" size={42} />
+      </div>
 
       <div className="nst-seg">
 

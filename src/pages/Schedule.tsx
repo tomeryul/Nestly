@@ -18,6 +18,7 @@ import { reinsert, removeWithUndo } from "../lib/undo";
 import { bgWrite, newId } from "../lib/optimistic";
 import { useDragReorder } from "../lib/dragReorder";
 import type { Tables } from "../types/database";
+import { Sticker } from "../components/Stickers";
 
 // The week's meals, shown on their day (display only: a dinner isn't a task to
 // tick off, carry over or be reminded about).
@@ -222,7 +223,10 @@ export default function Schedule() {
   return (
     <section className="tab-content" style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
-        <h1 className="page-title">לוז שבועי</h1>
+        <span className="page-title-group">
+          <h1 className="page-title">לוז שבועי</h1>
+          <Sticker name="calendar" size={36} />
+        </span>
         <button className="btn btn-sm" onClick={() => setShowRecurring(true)}>
           <Repeat size={15} /> משימות קבועות
         </button>
@@ -327,7 +331,7 @@ export default function Schedule() {
                         <ListTodo /> גם במשימות
                       </span>
                     )}
-                    <span className="nst-tag" style={{ color: cat.color, background: cat.color + "1f" }}>{cat.label}</span>
+                    <span className="nst-tag" style={{ color: cat.ink, background: cat.color + "1f" }}>{cat.label}</span>
                     {subCounts[t.id] && (
                       <span style={{ display: "inline-flex", alignItems: "center", gap: 3, color: subCounts[t.id].done === subCounts[t.id].total ? "var(--accent)" : "var(--text-muted)" }}>
                         <ListChecks size={12} />
@@ -648,7 +652,7 @@ function TaskLibraryModal({
                   <Plus size={15} style={{ color: "var(--accent)", flex: "none" }} />
                   <span style={{ flex: 1, minWidth: 0, fontSize: 15, color: "var(--text-2)", fontWeight: 600 }}>{r.title}</span>
                   {r.start_time && <span className="nst-tag">{formatTime(r.start_time)}</span>}
-                  <span className="nst-tag" style={{ color: cat.color, background: cat.color + "1f" }}>{cat.label}</span>
+                  <span className="nst-tag" style={{ color: cat.ink, background: cat.color + "1f" }}>{cat.label}</span>
                 </button>
                 <button className="nst-del" onClick={() => removeTemplate(r.id)} title="מחיקה מהמאגר">
                   <X size={16} />
@@ -743,7 +747,7 @@ function TaskModal({ homeId, dateIso, initial, positionFor, templates, onClose, 
                     <Library size={14} style={{ color: "var(--accent)", flex: "none" }} />
                     <span style={{ flex: 1, minWidth: 0, font: "400 16px var(--font-body)", color: "var(--text-bright)" }}>{t.title}</span>
                     {t.start_time && <span className="nst-tag">{formatTime(t.start_time)}</span>}
-                    <span className="nst-tag" style={{ color: cat.color, background: cat.color + "1f" }}>{cat.label}</span>
+                    <span className="nst-tag" style={{ color: cat.ink, background: cat.color + "1f" }}>{cat.label}</span>
                   </button>
                 );
               })}
@@ -771,7 +775,7 @@ function TaskModal({ homeId, dateIso, initial, positionFor, templates, onClose, 
               <button
                 key={k}
                 className={`nst-chip ${category === k ? "active" : ""}`}
-                style={{ flex: 1, justifyContent: "center", ...(category === k ? { background: TASK_CATEGORIES[k].color, boxShadow: "none" } : {}) }}
+                style={{ flex: 1, justifyContent: "center", ...(category === k ? { background: TASK_CATEGORIES[k].color + "26", color: TASK_CATEGORIES[k].ink, boxShadow: `inset 0 0 0 1.5px ${TASK_CATEGORIES[k].color}` } : {}) }}
                 onClick={() => setCategory(k)}
               >
                 {TASK_CATEGORIES[k].label}

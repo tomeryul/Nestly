@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type CSSProperties, useRef } from "react";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
-import { ShoppingCart, ChefHat, CalendarDays, Users, BellRing, Check, Clock, Sparkles, History, ListTodo } from "lucide-react";
+import { ShoppingCart, ChefHat, CalendarDays, Check, Clock, Sparkles, History, ListTodo } from "lucide-react";
 import { useDoneLast } from "../lib/doneLast";
 import { bgWrite } from "../lib/optimistic";
 import TodaySummary from "../components/TodaySummary";
@@ -14,6 +14,34 @@ import { periodKeyFor } from "./Cleaning";
 import { enablePush, pushEnabled, pushSupported } from "../lib/push";
 import { readCache, useOnResume, writeCache } from "../lib/cache";
 import type { Tables } from "../types/database";
+import { Pip, Sky, Sticker, type StickerName } from "../components/Stickers";
+import { isNight, onThemeChange } from "../lib/theme";
+import { namesLine, personTone } from "../lib/people";
+import type { Tone } from "../lib/nav";
+
+/** The greeting follows the clock. */
+function greeting(h: number) {
+  if (h >= 5 && h < 12) return "בוקר טוב";
+  if (h >= 12 && h < 17) return "צהריים טובים";
+  if (h >= 17 && h < 22) return "ערב טוב";
+  return "לילה טוב";
+}
+
+/** "יום רביעי, 2 בדצמבר" — or, where the browser can't format it, "יום רביעי". */
+function longDate(d: Date) {
+  try {
+    return d.toLocaleDateString("he-IL", { weekday: "long", day: "numeric", month: "long" });
+  } catch {
+    return `יום ${DAYS_HE[d.getDay()]}`;
+  }
+}
+
+const AREA_LOOK: Record<string, { icon: typeof ShoppingCart; tone: Tone }> = {
+  shopping: { icon: ShoppingCart, tone: "mint" },
+  cooking: { icon: ChefHat, tone: "tang" },
+  schedule: { icon: CalendarDays, tone: "grape" },
+  cleaning: { icon: Sparkles, tone: "sky" },
+};
 
 type Task = Tables<"schedule_tasks">;
 
@@ -32,11 +60,13 @@ export default function Dashboard() {
   const [pushOn, setPushOn] = useState<boolean | null>(null);
   const [loaded, setLoaded] = useState(false); // fresh numbers have landed (not just the device copy)
   const [pushBusy, setPushBusy] = useState(false);
+  const [night, setNight] = useState(() => isNight());
+  useEffect(() => onThemeChange((t) => setNight(isNight(t))), []);
 
   const todayIso = toISODate(new Date());
   const weekIso = toISODate(startOfWeek(new Date()));
   const me = members.find((m) => m.user_id === user?.id);
-  const meFirst = (me?.profile?.display_name ?? "").split(" ")[0] || "בבית";
+  const meFirst = (me?.profile?.display_name ?? "").split(" ")[0];
 
   const load = useCallback(async () => {
     if (!homeId) return;
@@ -88,7 +118,7 @@ export default function Dashboard() {
     else toast.error(res.error);
   };
 
-  const dow = new Date().getDay();
+  const now = new Date();
   // Ticks show at once (the write follows in the background), and a ticked task
   // sinks to the bottom of today's list once the ticking stops.
   const listRef = useRef<HTMLDivElement>(null);
@@ -101,33 +131,59 @@ export default function Dashboard() {
   const nameFor = (uid: string | null) => members.find((m) => m.user_id === uid)?.profile?.display_name ?? "";
 
   const nextTask = todayTasks.find((t) => !t.is_done);
+  const doneCount = todayTasks.filter((t) => t.is_done).length;
+  const leftCount = todayTasks.length - doneCount;
+  // Pip sleeps through the night (by the clock); the sky behind her follows the theme.
+  const hour = now.getHours();
+  const asleep = hour >= 22 || hour < 5;
 
-  const tile = (bg: string, fg: string): CSSProperties => ({ ["--cat-bg" as string]: bg, ["--cat-fg" as string]: fg });
-  const stats = [
-    { label: "מצרכים לקנייה", value: shopCount, icon: ShoppingCart, to: "/shopping", bg: "var(--cat-1-bg)", fg: "var(--cat-1-fg)" },
-    { label: "מאכלים השבוע", value: mealCount, icon: ChefHat, to: "/cooking", bg: "var(--cat-3-bg)", fg: "var(--cat-3-fg)" },
-    { label: "משימות ניקיון", value: cleanLeft, icon: Sparkles, to: "/cleaning", bg: "var(--cat-6-bg)", fg: "var(--cat-6-fg)" },
-    { label: "משימות היום", value: todayTasks.length, icon: CalendarDays, to: "/schedule", bg: "var(--cat-5-bg)", fg: "var(--cat-5-fg)" },
-    { label: "חברי הבית", value: members.length, icon: Users, to: "/settings", bg: "var(--cat-7-bg)", fg: "var(--cat-7-fg)" },
+  const stats: { label: string; value: number; sticker: StickerName; to: string; tone: Tone }[] = [
+    { label: "מצרכים לקנייה", value: shopCount, sticker: "cart", to: "/shopping", tone: "mint" },
+    { label: "מאכלים השבוע", value: mealCount, sticker: "pot", to: "/cooking", tone: "tang" },
+    { label: "משימות ניקיון", value: cleanLeft, sticker: "bubbles", to: "/cleaning", tone: "sky" },
+    { label: "משימות היום", value: todayTasks.length, sticker: "calendar", to: "/schedule", tone: "grape" },
   ];
+  const firstName = (uid: string) => (members.find((m) => m.user_id === uid)?.profile?.display_name ?? "").split(" ")[0];
+  const people = [...members].sort((a, b) => (a.user_id === user?.id ? -1 : b.user_id === user?.id ? 1 : 0));
 
   return (
     <section className="tab-content" style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-      <div>
-        <p style={{ font: "400 13px var(--font-body)", textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--text-3)" }}>
-          יום {DAYS_HE[dow]}
-        </p>
-        <h1 style={{ font: "600 30px var(--font-display)", color: "var(--text-bright)", letterSpacing: "-0.022em", marginTop: 2 }}>
-          שלום, {meFirst} 👋
-        </h1>
-      </div>
-
-      {homeId && <TodaySummary homeId={homeId} ready={loaded} cleanLeft={cleanLeft} mealCount={mealCount} />}
+      <section className="dash-hero">
+        <Sky night={night || asleep} />
+        <div className="dash-hero-top">
+          <div className="dash-hero-text">
+            <p className="dash-kicker">{longDate(now)}</p>
+            <h1 className="dash-hello">
+              {greeting(hour)}
+              {meFirst ? `, ${meFirst}` : ""}
+            </h1>
+            {(loaded || snap) && (
+              <p className="dash-left">
+                {todayTasks.length === 0 ? (
+                  "אין משימות להיום."
+                ) : leftCount === 0 ? (
+                  "כל המשימות של היום בוצעו."
+                ) : leftCount === 1 ? (
+                  <>
+                    נשארה עוד <b>משימה אחת</b> להיום.
+                  </>
+                ) : (
+                  <>
+                    נשארו עוד <b>{leftCount} משימות</b> להיום.
+                  </>
+                )}
+              </p>
+            )}
+          </div>
+          <Pip asleep={asleep} />
+        </div>
+        {homeId && <TodaySummary homeId={homeId} ready={loaded} cleanLeft={cleanLeft} mealCount={mealCount} />}
+      </section>
 
       {pushOn === false && pushSupported() && (
         <div className="next-action">
-          <span className="next-action-ico">
-            <BellRing />
+          <span className="next-action-ico is-sticker">
+            <Sticker name="bell" size={42} />
           </span>
           <div className="next-action-body">
             <div className="next-action-kicker">התראות</div>
@@ -141,8 +197,8 @@ export default function Dashboard() {
 
       {nextTask && (
         <div className="next-action is-calm">
-          <span className="next-action-ico">
-            <CalendarDays />
+          <span className="next-action-ico is-sticker">
+            <Sticker name="clock" size={42} />
           </span>
           <div className="next-action-body">
             {/* The time rides in the kicker so clamping a long title can never cut it off. */}
@@ -159,25 +215,52 @@ export default function Dashboard() {
 
       <div className="section-overview">
         {stats.map((s) => (
-          <button key={s.label} className="sec-tile" style={tile(s.bg, s.fg)} onClick={() => navigate(s.to)}>
-            <span className="sec-tile-ico">
-              <s.icon />
-            </span>
+          <button key={s.label} className={`sec-tile tone-${s.tone}`} onClick={() => navigate(s.to)}>
+            <Sticker name={s.sticker} size={44} />
             <span className="sec-tile-count">{s.value}</span>
             <span className="sec-tile-label">{s.label}</span>
           </button>
         ))}
+        <button className="sec-tile sec-tile-wide tone-sun" onClick={() => navigate("/settings")}>
+          <span className="sec-tile-sum">
+            <span className="sec-tile-count">{members.length}</span>
+            <span style={{ minWidth: 0 }}>
+              <span className="sec-tile-label">חברי הבית</span>
+              {members.length > 0 && <span className="sec-tile-names">{namesLine(people.map((m) => firstName(m.user_id)))}</span>}
+            </span>
+          </span>
+          <span className="nst-avatars" aria-hidden>
+            {people
+              .slice(0, 4)
+              .reverse()
+              .map((m) => (
+                <span key={m.user_id} className={`nst-person tone-${personTone(members, m.user_id)}`}>
+                  {(m.profile?.display_name || "?").charAt(0)}
+                </span>
+              ))}
+          </span>
+        </button>
       </div>
 
-      <div className="nst-card">
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "1rem" }}>
+      <div className="nst-card dash-today tone-grape">
+        <div className="dash-today-head">
           <h2 className="nst-card-title">
             <CalendarDays /> המשימות של היום
           </h2>
-          <button className="nst-chip" style={{ boxShadow: "none", background: "transparent", color: "var(--accent)", padding: "4px 6px" }} onClick={() => navigate("/schedule")}>
+          <button className="dash-link" onClick={() => navigate("/schedule")}>
             כל הלוז
           </button>
         </div>
+        {todayTasks.length > 0 && (
+          <div className="dash-prog">
+            <span>
+              {doneCount} מתוך {todayTasks.length} בוצעו
+            </span>
+            <span className="nst-meter" role="progressbar" aria-valuemin={0} aria-valuemax={todayTasks.length} aria-valuenow={doneCount} aria-label="התקדמות היום">
+              <i style={{ transform: `translateX(${100 - (doneCount / todayTasks.length) * 100}%)` }} />
+            </span>
+          </div>
+        )}
         {todayTasks.length === 0 ? (
           <p style={{ color: "var(--text-muted)", fontSize: 13, textAlign: "center", padding: "0.5rem 0" }}>אין משימות להיום 🎉</p>
         ) : (
@@ -186,7 +269,7 @@ export default function Dashboard() {
               const cat = TASK_CATEGORIES[t.category as TaskCategory] ?? TASK_CATEGORIES.general;
               const carried = carriedLabel(t.carried_from, t.scheduled_date);
               return (
-                <div className="task-item" key={t.id} data-flip={t.id} style={{ opacity: t.is_done ? 0.55 : 1 }}>
+                <div className="task-item" key={t.id} data-flip={t.id} style={{ opacity: t.is_done ? 0.55 : 1, ["--cc" as string]: t.color ?? cat.color } as CSSProperties}>
                   <span style={{ width: 5, height: 34, borderRadius: 5, background: t.color ?? cat.color, flex: "none" }} />
                   <button className={`nst-check ${t.is_done ? "on" : ""}`} onClick={() => toggle(t)}>
                     <Check size={14} />
@@ -210,8 +293,13 @@ export default function Dashboard() {
                           <ListTodo /> גם במשימות
                         </span>
                       )}
-                      <span className="nst-tag" style={{ color: cat.color, background: cat.color + "1f" }}>{cat.label}</span>
-                      {nameFor(t.assigned_to) && <span className="nst-meta-who" dir="auto" title={nameFor(t.assigned_to)}>{nameFor(t.assigned_to)}</span>}
+                      <span className="nst-tag" style={{ color: cat.ink, background: cat.color + "1f" }}>{cat.label}</span>
+                      {nameFor(t.assigned_to) && (
+                        <span className={`nst-meta-who nst-who tone-${personTone(members, t.assigned_to)}`} title={nameFor(t.assigned_to)}>
+                          <i aria-hidden>{nameFor(t.assigned_to).charAt(0)}</i>
+                          <span dir="auto">{nameFor(t.assigned_to)}</span>
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -223,15 +311,20 @@ export default function Dashboard() {
 
       {myResponsibilities.length > 0 && (
         <div className="nst-card">
-          <h2 className="nst-card-title" style={{ marginBottom: "0.9rem" }}>
+          <h2 className="nst-card-title tone tone-coral">
             <Check /> התחומים שלי
           </h2>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-            {myResponsibilities.map((r) => (
-              <span key={r} className="badge b-wt" style={{ padding: "7px 14px", borderRadius: 30, fontSize: 12 }}>
-                {AREAS[r as AreaKey] ?? r}
-              </span>
-            ))}
+          <div className="dash-areas">
+            {myResponsibilities.map((r) => {
+              const look = AREA_LOOK[r];
+              const Icon = look?.icon;
+              return (
+                <span key={r} className={`nst-tag tone-${look?.tone ?? "slate"}`}>
+                  {Icon && <Icon />}
+                  {AREAS[r as AreaKey] ?? r}
+                </span>
+              );
+            })}
           </div>
         </div>
       )}

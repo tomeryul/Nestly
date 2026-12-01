@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import { HashRouter } from "react-router-dom";
 import App from "./App";
 import "./index.css";
+import "./playroom.css";
 import { registerServiceWorker } from "./lib/push";
 import { installNoZoom } from "./lib/noZoom";
 import { initTheme } from "./lib/theme";

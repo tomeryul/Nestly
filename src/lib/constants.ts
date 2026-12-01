@@ -48,11 +48,14 @@ export const dishFits = (dish: { meal_type?: string | null }, meal: string | nul
 export const hasDishMeal = (dishes: object[]) => dishes.some((d) => "meal_type" in d);
 export const MEAL_LABEL: Record<string, string> = { breakfast: "ארוחת בוקר", lunch: "ארוחת צהריים", dinner: "ארוחת ערב", other: "ארוחה" };
 
+// `color` is the category's fill (the bar beside a task; a hex, since it is also
+// tinted with an alpha suffix); `ink` is its label colour, which follows the
+// theme so it stays readable by day and by night.
 export const TASK_CATEGORIES = {
-  general: { label: "כללי", color: "#64748b" },
-  shopping: { label: "קניות", color: "#0d9488" },
-  cooking: { label: "בישול", color: "#ea580c" },
-  custom: { label: "מותאם", color: "#7c3aed" },
+  general: { label: "כללי", color: "#8A86A0", ink: "var(--tc-general)" },
+  shopping: { label: "קניות", color: "#3FAE85", ink: "var(--tc-shopping)" },
+  cooking: { label: "בישול", color: "#EE9550", ink: "var(--tc-cooking)" },
+  custom: { label: "מותאם", color: "#7D6AE0", ink: "var(--tc-custom)" },
 } as const;
 
 export type TaskCategory = keyof typeof TASK_CATEGORIES;

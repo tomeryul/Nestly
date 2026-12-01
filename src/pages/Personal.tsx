@@ -15,6 +15,12 @@ import { useDragReorder } from "../lib/dragReorder";
 import { reinsert, removeWithUndo } from "../lib/undo";
 import { bgWrite, newId } from "../lib/optimistic";
 import type { Tables } from "../types/database";
+import { Sticker } from "../components/Stickers";
+import { personTone } from "../lib/people";
+import type { Tone } from "../lib/nav";
+
+/** A shared list's colour, by its place among the lists. */
+const LIST_TONES: Tone[] = ["grape", "coral", "teal", "sun", "sky", "gum"];
 
 type PTask = Tables<"personal_tasks">;
 type STask = Tables<"schedule_tasks">;
@@ -317,7 +323,10 @@ export default function Personal() {
 
   return (
     <section className="tab-content" style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
-      <h1 className="page-title">משימות</h1>
+      <div className="page-head">
+        <h1 className="page-title">משימות</h1>
+        <Sticker name="clipboard" size={42} />
+      </div>
 
       {ordered.map((m) => {
         const mine = m.user_id === user?.id;
@@ -327,6 +336,8 @@ export default function Personal() {
             key={m.user_id}
             title={mine ? `המשימות שלי · ${name}` : `המשימות של ${name}`}
             icon={<User />}
+            initial={name.charAt(0)}
+            tone={personTone(members, m.user_id)}
             hint={mine ? "כל בני הבית יכולים להוסיף לך משימות. רק אתה יכול למחוק." : "אפשר להוסיף כאן משימה — אך רק בעל הרשימה יכול למחוק."}
             tasks={tasks.filter((t) => t.scope === "personal" && t.owner_id === m.user_id)}
             scheduled={sched.filter((s) => s.assigned_to === m.user_id && !(s.personal_task_id && taskIds.has(s.personal_task_id)))}
@@ -347,12 +358,13 @@ export default function Personal() {
         );
       })}
 
-      {lists.map((l) => (
+      {lists.map((l, i) => (
         <Section
           key={l.id}
           id={`list-${l.id}`}
           title={l.name}
           icon={<ListTodo />}
+          tone={LIST_TONES[i % LIST_TONES.length]}
           hint={sharedWith(l.members.filter((p) => p !== user?.id).map(nameOf))}
           onEdit={() => setListSheet(l)}
           tasks={tasks.filter((t) => t.list_id === l.id)}
@@ -376,6 +388,7 @@ export default function Personal() {
       <Section
         title="משימות כלליות"
         icon={<Globe />}
+        tone="mint"
         hint="משותפות לכל הבית — לא בהכרח קשורות לבית."
         tasks={general}
         scheduled={[]}
@@ -394,7 +407,7 @@ export default function Personal() {
         onMove={move}
       />
 
-      <button className="btn btn-block" onClick={() => setListSheet("new")}>
+      <button className="btn btn-block task-new" onClick={() => setListSheet("new")}>
         <Plus size={17} /> רשימה חדשה
       </button>
 
@@ -539,6 +552,8 @@ function Section({
   id,
   title,
   icon,
+  initial,
+  tone,
   hint,
   onEdit,
   tasks,
@@ -560,6 +575,10 @@ function Section({
   id?: string;
   title: string;
   icon: React.ReactNode;
+  /** A person's list shows their initial in place of the icon. */
+  initial?: string;
+  /** The list's colour: its person's, or its own. */
+  tone: Tone;
   hint: string;
   /** A list of its own: rename it, change who is in it, delete it. */
   onEdit?: () => void;
@@ -618,148 +637,153 @@ function Section({
     ...(canDelete ? [{ label: "מחיקה", icon: <Trash2 />, danger: true, run: () => onRemove(t.id) }] : []),
   ];
   return (
-    <div id={id} className="nst-card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-        <h2 className="nst-card-title">
-          {icon} {title}
-        </h2>
-        {onEdit && (
-          <button className="nst-chip" style={{ boxShadow: "none", background: "transparent", color: "var(--accent)", padding: "4px 6px", flex: "none" }} onClick={onEdit}>
-            עריכה
-          </button>
-        )}
-      </div>
-      <p className="section-sub" style={{ marginTop: "-0.3rem" }}>{hint}</p>
-      <div style={{ display: "flex", gap: 8 }}>
-        <input style={{ flex: 1 }} placeholder="הוספת משימה…" value={v} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submit()} />
-        <button className="btn btn-primary" style={{ padding: "0 16px" }} onClick={submit}>
-          <Plus size={18} />
-        </button>
-      </div>
-      {tasks.length === 0 ? (
-        scheduled.length === 0 && <EmptyState title="אין משימות עדיין" />
-      ) : (
-        <div ref={listRef} style={{ display: "flex", flexDirection: "column", gap: 9 }}>
-          {dr.order.map((id) => {
-            const t = byId.get(id);
-            if (!t) return null;
-            return (
-              <div key={t.id} data-flip={t.id} ref={dr.setItemRef(t.id)} className={editingId === t.id ? undefined : "lp"} style={{ display: "flex", alignItems: "center", gap: 8, opacity: t.is_done ? 0.55 : 1, ...dr.itemStyle(t.id) }} {...(editingId === t.id ? {} : longPress(() => setMenuFor(t)))}>
-                {editingId === t.id ? (
-                  <>
-                    <input
-                      autoFocus
-                      style={{ flex: 1, font: "400 17px var(--font-body)" }}
-                      value={draft}
-                      onChange={(e) => setDraft(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") saveEdit(t);
-                        if (e.key === "Escape") setEditingId(null);
-                      }}
-                    />
-                    <button className="nst-check on" onClick={() => saveEdit(t)} title="שמירה">
-                      <Check size={14} />
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    {tasks.length > 1 && (
-                      <span className="nst-grip" {...dr.handleProps(t.id)} title="גרירה לסידור">
-                        <GripVertical size={17} />
-                      </span>
-                    )}
-                    <button
-                      className={`nst-check ${t.is_done ? "on" : ""}`}
-                      onClick={() => {
-                        doneLast.ticked(t.id, t.is_done);
-                        onToggle(t);
-                      }}
-                    >
-                      <Check size={14} />
-                    </button>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <span
-                        onClick={() => startEdit(t)}
-                        style={{ display: "block", font: "400 17px var(--font-body)", color: "var(--text-bright)", textDecoration: t.is_done ? "line-through" : "none", cursor: "pointer", overflowWrap: "anywhere" }}
-                      >
-                        {t.title}
-                      </span>
-                      {linked.get(t.id) && (
-                        <button className="nst-meta nst-on-schedule" onClick={() => onSchedule(t)} title="שינוי המועד בלוז">
-                          <span className="nst-tag">
-                            <CalendarDays /> בלוז · {dayLabel(linked.get(t.id)!.scheduled_date, linked.get(t.id)!.start_time)}
-                          </span>
-                          {carriedLabel(linked.get(t.id)!.carried_from, linked.get(t.id)!.scheduled_date) && (
-                            <span className="nst-tag nst-tag-carried">
-                              <History /> {carriedLabel(linked.get(t.id)!.carried_from, linked.get(t.id)!.scheduled_date)}
-                            </span>
-                          )}
-                        </button>
-                      )}
-                    </div>
-                    {!t.is_done && !linked.get(t.id) && (
-                      <button className="nst-del" onClick={() => onSchedule(t)} title="הוספה ללוז" aria-label="הוספה ללוז">
-                        <CalendarClock size={16} />
-                      </button>
-                    )}
-                    <button className="nst-del" onClick={() => startEdit(t)} title="עריכה">
-                      <Pencil size={14} />
-                    </button>
-                    {canDelete && (
-                      <button className="nst-del" onClick={() => onRemove(t.id)}>
-                        <X size={16} />
-                      </button>
-                    )}
-                  </>
-                )}
-              </div>
-            );
-          })}
+    <div id={id} className={`nst-card task-sec tone tone-${tone}`} style={{ display: "flex", flexDirection: "column" }}>
+      <div className="task-sec-top">
+        <div className="task-sec-head">
+          <span className={`task-sec-badge${initial ? " is-person" : ""}`} aria-hidden>
+            {initial || icon}
+          </span>
+          <h2 className="nst-card-title">{title}</h2>
+          {onEdit && (
+            <button className="task-sec-edit" onClick={onEdit}>
+              עריכה
+            </button>
+          )}
         </div>
-      )}
-
-      {menuFor && <ActionSheet title={menuFor.title} actions={actionsFor(menuFor)} onClose={() => setMenuFor(null)} />}
-
-      {/* From the schedule: tasks on the schedule assigned to this person. One
-          row in the database; ticking it here ticks it in the schedule. */}
-      {scheduled.length > 0 && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
-          <div className="nst-subhead">
-            <CalendarDays size={13} /> בלוז
-          </div>
-          <div ref={schedRef} style={{ display: "flex", flexDirection: "column", gap: 9 }}>
-            {shownSched.map((s) => {
-              const carried = carriedLabel(s.carried_from, s.scheduled_date);
+        <p className="section-sub">{hint}</p>
+      </div>
+      <div className="task-sec-body">
+        <div className="task-sec-add" style={{ display: "flex", gap: 8 }}>
+          <input style={{ flex: 1 }} placeholder="הוספת משימה…" value={v} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submit()} />
+          <button className="btn btn-primary" onClick={submit} aria-label="הוספת משימה">
+            <Plus size={18} />
+          </button>
+        </div>
+        {tasks.length === 0 ? (
+          scheduled.length === 0 && <EmptyState title="אין משימות עדיין" />
+        ) : (
+          <div ref={listRef} className="task-sec-list" style={{ display: "flex", flexDirection: "column", gap: 9 }}>
+            {dr.order.map((id) => {
+              const t = byId.get(id);
+              if (!t) return null;
               return (
-                <div key={s.id} data-flip={s.id} className="nst-sched-row" style={{ opacity: s.is_done ? 0.55 : 1 }}>
-                  <button
-                    className={`nst-check ${s.is_done ? "on" : ""}`}
-                    onClick={() => {
-                      schedDone.ticked(s.id, s.is_done);
-                      onToggleScheduled(s);
-                    }}
-                  >
-                    <Check size={14} />
-                  </button>
-                  <button className="nst-sched-open" onClick={() => onOpenDay(s.scheduled_date)} title="פתיחה בלוז">
-                    <p style={{ font: "400 17px var(--font-body)", color: "var(--text-bright)", textDecoration: s.is_done ? "line-through" : "none" }}>{s.title}</p>
-                    <span className="nst-meta" style={{ marginTop: 3 }}>
-                      {carried && (
-                        <span className="nst-tag nst-tag-carried">
-                          <History /> {carried}
+                <div key={t.id} data-flip={t.id} ref={dr.setItemRef(t.id)} className={editingId === t.id ? undefined : "lp"} style={{ display: "flex", alignItems: "center", gap: 8, opacity: t.is_done ? 0.55 : 1, ...dr.itemStyle(t.id) }} {...(editingId === t.id ? {} : longPress(() => setMenuFor(t)))}>
+                  {editingId === t.id ? (
+                    <>
+                      <input
+                        autoFocus
+                        style={{ flex: 1, font: "400 17px var(--font-body)" }}
+                        value={draft}
+                        onChange={(e) => setDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") saveEdit(t);
+                          if (e.key === "Escape") setEditingId(null);
+                        }}
+                      />
+                      <button className="nst-check on" onClick={() => saveEdit(t)} title="שמירה">
+                        <Check size={14} />
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      {tasks.length > 1 && (
+                        <span className="nst-grip" {...dr.handleProps(t.id)} title="גרירה לסידור">
+                          <GripVertical size={17} />
                         </span>
                       )}
-                      <span className="nst-tag">
-                        <Clock /> {dayLabel(s.scheduled_date, s.start_time)}
-                      </span>
-                    </span>
-                  </button>
+                      <button
+                        className={`nst-check ${t.is_done ? "on" : ""}`}
+                        onClick={() => {
+                          doneLast.ticked(t.id, t.is_done);
+                          onToggle(t);
+                        }}
+                      >
+                        <Check size={14} />
+                      </button>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <span
+                          onClick={() => startEdit(t)}
+                          style={{ display: "block", font: "400 17px var(--font-body)", color: "var(--text-bright)", textDecoration: t.is_done ? "line-through" : "none", cursor: "pointer", overflowWrap: "anywhere" }}
+                        >
+                          {t.title}
+                        </span>
+                        {linked.get(t.id) && (
+                          <button className="nst-meta nst-on-schedule" onClick={() => onSchedule(t)} title="שינוי המועד בלוז">
+                            <span className="nst-tag">
+                              <CalendarDays /> בלוז · {dayLabel(linked.get(t.id)!.scheduled_date, linked.get(t.id)!.start_time)}
+                            </span>
+                            {carriedLabel(linked.get(t.id)!.carried_from, linked.get(t.id)!.scheduled_date) && (
+                              <span className="nst-tag nst-tag-carried">
+                                <History /> {carriedLabel(linked.get(t.id)!.carried_from, linked.get(t.id)!.scheduled_date)}
+                              </span>
+                            )}
+                          </button>
+                        )}
+                      </div>
+                      {!t.is_done && !linked.get(t.id) && (
+                        <button className="nst-del" onClick={() => onSchedule(t)} title="הוספה ללוז" aria-label="הוספה ללוז">
+                          <CalendarClock size={16} />
+                        </button>
+                      )}
+                      <button className="nst-del" onClick={() => startEdit(t)} title="עריכה">
+                        <Pencil size={14} />
+                      </button>
+                      {canDelete && (
+                        <button className="nst-del" onClick={() => onRemove(t.id)}>
+                          <X size={16} />
+                        </button>
+                      )}
+                    </>
+                  )}
                 </div>
               );
             })}
           </div>
-        </div>
-      )}
+        )}
+
+        {menuFor && <ActionSheet title={menuFor.title} actions={actionsFor(menuFor)} onClose={() => setMenuFor(null)} />}
+
+        {/* From the schedule: tasks on the schedule assigned to this person. One
+            row in the database; ticking it here ticks it in the schedule. */}
+        {scheduled.length > 0 && (
+          <div className="task-sec-sched" style={{ display: "flex", flexDirection: "column", gap: 9 }}>
+            <div className="nst-subhead">
+              <CalendarDays size={13} /> בלוז
+            </div>
+            <div ref={schedRef} style={{ display: "flex", flexDirection: "column", gap: 9 }}>
+              {shownSched.map((s) => {
+                const carried = carriedLabel(s.carried_from, s.scheduled_date);
+                return (
+                  <div key={s.id} data-flip={s.id} className="nst-sched-row" style={{ opacity: s.is_done ? 0.55 : 1 }}>
+                    <button
+                      className={`nst-check ${s.is_done ? "on" : ""}`}
+                      onClick={() => {
+                        schedDone.ticked(s.id, s.is_done);
+                        onToggleScheduled(s);
+                      }}
+                    >
+                      <Check size={14} />
+                    </button>
+                    <button className="nst-sched-open" onClick={() => onOpenDay(s.scheduled_date)} title="פתיחה בלוז">
+                      <p style={{ font: "400 17px var(--font-body)", color: "var(--text-bright)", textDecoration: s.is_done ? "line-through" : "none" }}>{s.title}</p>
+                      <span className="nst-meta" style={{ marginTop: 3 }}>
+                        {carried && (
+                          <span className="nst-tag nst-tag-carried">
+                            <History /> {carried}
+                          </span>
+                        )}
+                        <span className="nst-tag">
+                          <Clock /> {dayLabel(s.scheduled_date, s.start_time)}
+                        </span>
+                      </span>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

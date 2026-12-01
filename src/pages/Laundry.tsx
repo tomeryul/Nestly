@@ -10,6 +10,7 @@ import { useDragReorder } from "../lib/dragReorder";
 import { reinsert, removeWithUndo } from "../lib/undo";
 import { bgWrite, newId } from "../lib/optimistic";
 import type { Tables } from "../types/database";
+import { Sticker } from "../components/Stickers";
 
 type Load = Tables<"laundry_tasks">;
 type LType = Tables<"laundry_types">;
@@ -105,7 +106,10 @@ export default function Laundry() {
   return (
     <section className="tab-content" style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <h1 className="page-title">כביסות</h1>
+        <span className="page-title-group">
+          <h1 className="page-title">כביסות</h1>
+          <Sticker name="washer" size={36} />
+        </span>
         <button className="btn btn-sm" onClick={() => setManageTypes(true)}>
           <Settings2 size={15} /> סוגי כביסה
         </button>
