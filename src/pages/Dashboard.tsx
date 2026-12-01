@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type CSSProperties, useRef } from "react";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
-import { ShoppingCart, ChefHat, CalendarDays, Users, BellRing, Check, Clock, Sparkles, History, ListTodo } from "lucide-react";
+import { ShoppingCart, ChefHat, CalendarDays, BellRing, Check, Clock, Sparkles, History, ListTodo, X } from "lucide-react";
 import { useDoneLast } from "../lib/doneLast";
 import { bgWrite } from "../lib/optimistic";
 import TodaySummary from "../components/TodaySummary";
@@ -16,6 +16,8 @@ import { readCache, useOnResume, writeCache } from "../lib/cache";
 import type { Tables } from "../types/database";
 
 type Task = Tables<"schedule_tasks">;
+
+const PUSH_SNOOZE = "nestly.pushPromptSnoozedUntil";
 
 export default function Dashboard() {
   const { homeId, myResponsibilities, members } = useHome();
@@ -32,6 +34,23 @@ export default function Dashboard() {
   const [pushOn, setPushOn] = useState<boolean | null>(null);
   const [loaded, setLoaded] = useState(false); // fresh numbers have landed (not just the device copy)
   const [pushBusy, setPushBusy] = useState(false);
+  // "Not now" on the notifications prompt hides it for a month, so it doesn't
+  // sit at the top of the home screen every single visit.
+  const [pushSnoozed, setPushSnoozed] = useState(() => {
+    try {
+      return Date.now() < Number(localStorage.getItem(PUSH_SNOOZE) ?? 0);
+    } catch {
+      return false;
+    }
+  });
+  const snoozePush = () => {
+    setPushSnoozed(true);
+    try {
+      localStorage.setItem(PUSH_SNOOZE, String(Date.now() + 30 * 864e5));
+    } catch {
+      /* private mode: hidden for this visit only */
+    }
+  };
 
   const todayIso = toISODate(new Date());
   const weekIso = toISODate(startOfWeek(new Date()));
@@ -103,12 +122,12 @@ export default function Dashboard() {
   const nextTask = todayTasks.find((t) => !t.is_done);
 
   const tile = (bg: string, fg: string): CSSProperties => ({ ["--cat-bg" as string]: bg, ["--cat-fg" as string]: fg });
+  // One compact row, so today's tasks are on screen without scrolling.
   const stats = [
-    { label: "מצרכים לקנייה", value: shopCount, icon: ShoppingCart, to: "/shopping", bg: "var(--cat-1-bg)", fg: "var(--cat-1-fg)" },
-    { label: "מאכלים השבוע", value: mealCount, icon: ChefHat, to: "/cooking", bg: "var(--cat-3-bg)", fg: "var(--cat-3-fg)" },
-    { label: "משימות ניקיון", value: cleanLeft, icon: Sparkles, to: "/cleaning", bg: "var(--cat-6-bg)", fg: "var(--cat-6-fg)" },
-    { label: "משימות היום", value: todayTasks.length, icon: CalendarDays, to: "/schedule", bg: "var(--cat-5-bg)", fg: "var(--cat-5-fg)" },
-    { label: "חברי הבית", value: members.length, icon: Users, to: "/settings", bg: "var(--cat-7-bg)", fg: "var(--cat-7-fg)" },
+    { label: "לקנייה", aria: "מצרכים לקנייה", value: shopCount, icon: ShoppingCart, to: "/shopping", bg: "var(--cat-1-bg)", fg: "var(--cat-1-fg)" },
+    { label: "ארוחות", aria: "ארוחות השבוע", value: mealCount, icon: ChefHat, to: "/cooking", bg: "var(--cat-3-bg)", fg: "var(--cat-3-fg)" },
+    { label: "ניקיון", aria: "משימות ניקיון שנשארו", value: cleanLeft, icon: Sparkles, to: "/cleaning", bg: "var(--cat-6-bg)", fg: "var(--cat-6-fg)" },
+    { label: "לוז היום", aria: "משימות היום", value: todayTasks.length, icon: CalendarDays, to: "/schedule", bg: "var(--cat-5-bg)", fg: "var(--cat-5-fg)" },
   ];
 
   return (
@@ -124,7 +143,21 @@ export default function Dashboard() {
 
       {homeId && <TodaySummary homeId={homeId} ready={loaded} cleanLeft={cleanLeft} mealCount={mealCount} />}
 
-      {pushOn === false && pushSupported() && (
+      <div className="section-overview">
+        {stats.map((s) => (
+          <button key={s.label} className="sec-tile" style={tile(s.bg, s.fg)} onClick={() => navigate(s.to)} aria-label={`${s.aria}: ${s.value}`}>
+            <span className="sec-tile-top">
+              <span className="sec-tile-count">{s.value}</span>
+              <span className="sec-tile-ico">
+                <s.icon />
+              </span>
+            </span>
+            <span className="sec-tile-label">{s.label}</span>
+          </button>
+        ))}
+      </div>
+
+      {pushOn === false && !pushSnoozed && pushSupported() && (
         <div className="next-action">
           <span className="next-action-ico">
             <BellRing />
@@ -135,6 +168,9 @@ export default function Dashboard() {
           </div>
           <button className="next-action-cta" onClick={turnOnPush} disabled={pushBusy}>
             הפעלה
+          </button>
+          <button className="next-action-close" onClick={snoozePush} aria-label="לא עכשיו" title="לא עכשיו">
+            <X />
           </button>
         </div>
       )}
@@ -157,17 +193,6 @@ export default function Dashboard() {
         </div>
       )}
 
-      <div className="section-overview">
-        {stats.map((s) => (
-          <button key={s.label} className="sec-tile" style={tile(s.bg, s.fg)} onClick={() => navigate(s.to)}>
-            <span className="sec-tile-ico">
-              <s.icon />
-            </span>
-            <span className="sec-tile-count">{s.value}</span>
-            <span className="sec-tile-label">{s.label}</span>
-          </button>
-        ))}
-      </div>
 
       <div className="nst-card">
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "1rem" }}>
