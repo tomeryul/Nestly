@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
-import { Plus, Check, X, Globe, GripVertical, Pencil, CalendarClock, CalendarDays, Clock, History, ListTodo, ArrowLeftRight, Trash2 } from "lucide-react";
+import { Plus, Check, X, User, Globe, GripVertical, Pencil, CalendarClock, CalendarDays, Clock, History, ListTodo, ArrowLeftRight, Trash2 } from "lucide-react";
 import ActionSheet, { type SheetAction } from "../components/ActionSheet";
 import { useLongPress } from "../lib/longPress";
 import { useSwipeDelete } from "../lib/swipeDelete";
@@ -16,7 +16,6 @@ import { useDragReorder } from "../lib/dragReorder";
 import { reinsert, removeWithUndo } from "../lib/undo";
 import { bgWrite, newId } from "../lib/optimistic";
 import type { Tables } from "../types/database";
-import MemberAvatar from "../components/MemberAvatar";
 
 type PTask = Tables<"personal_tasks">;
 type STask = Tables<"schedule_tasks">;
@@ -328,7 +327,7 @@ export default function Personal() {
           <Section
             key={m.user_id}
             title={mine ? `המשימות שלי · ${name}` : `המשימות של ${name}`}
-            icon={<MemberAvatar userId={m.user_id} size={26} />}
+            icon={<User />}
             hint={mine ? "כל בני הבית יכולים להוסיף לך משימות. רק אתה יכול למחוק." : "אפשר להוסיף כאן משימה — אך רק בעל הרשימה יכול למחוק."}
             tasks={tasks.filter((t) => t.scope === "personal" && t.owner_id === m.user_id)}
             scheduled={sched.filter((s) => s.assigned_to === m.user_id && !(s.personal_task_id && taskIds.has(s.personal_task_id)))}
