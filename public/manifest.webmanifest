@@ -1,0 +1,15 @@
+{
+  "name": "Nestly · ניהול הבית",
+  "short_name": "Nestly",
+  "description": "ניהול משק הבית — קניות, בישולים ולוז שבועי",
+  "lang": "he",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f1e6",
+  "theme_color": "#f5f1e6",
+  "icons": [
+    { "src": "./favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

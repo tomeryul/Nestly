@@ -1,0 +1,1011 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================================
+   Nestly — "Garden" skin, ported from the FlyLab Pro design
+   system + the Nestly design comp.
+   ============================================================ */
+:root {
+  color-scheme: light;
+  --bg: #f5f1e6;
+  --bg-deep: #ece6d4;
+  --surface: #ffffff;
+  --surface-2: #faf7ed;
+  --surface-3: #f0ebdb;
+  --surface-4: #e2dac4;
+  --border: #ece6d4;
+  --border-2: #ddd4bd;
+  --sep: rgba(60, 60, 67, 0.13);
+  --sep-strong: rgba(60, 60, 67, 0.22);
+  --hover: #f7f3e6;
+  --text: #2d2924;
+  --text-bright: #1a1714;
+  --text-2: #56504a;
+  /* Measured, not eyeballed: text-3 ≥5:1 and text-muted ≥4.5:1 on every surface,
+     because both carry real text (captions, tab labels). text-faint is for
+     placeholders and decoration only. */
+  --text-3: #6e665c;
+  --text-muted: #776c5c;
+  --text-faint: #a0978a;
+  --accent: #5a8a5e;
+  --accent-hover: #487049;
+  --accent-soft: #d8e9d3;
+  --accent-ink: #2e5a32;
+  --on-accent: #ffffff;
+  --ok: #5a8a5e;
+  --ok-soft: #d8e9d3;
+  --warn: #b7821b;
+  --warn-ink: #7a5408;   /* amber text on --warn-soft: 5.4:1, where --warn itself is 2.7:1 */
+  --warn-soft: #f3e4c0;
+  --danger: #b85544;
+  --danger-soft: #f3d8d1;
+  --info: #4a7fa5;
+  --info-soft: #d6e3ed;
+  --brand-coral: #f2785c;
+  --cat-1-bg: #d5e6c8; --cat-1-fg: #4d6a40;
+  --cat-2-bg: #f4e5b4; --cat-2-fg: #8a6e1c;
+  --cat-3-bg: #f4d4b8; --cat-3-fg: #9e5e36;
+  --cat-4-bg: #f0cccc; --cat-4-fg: #a05050;
+  --cat-5-bg: #d6cce9; --cat-5-fg: #6a548e;
+  --cat-6-bg: #c6e0d8; --cat-6-fg: #3f7a66;
+  --cat-7-bg: #cbdcec; --cat-7-fg: #45709c;
+  --cat-8-bg: #e2d9c8; --cat-8-fg: #6e6450;
+  --radius: 20px;       /* cards, grouped sections (fixed shape) */
+  --radius-sm: 12px;    /* fields */
+  --radius-lg: 26px;    /* sheets */
+  --r-capsule: 999px;   /* every touch control: radius = half the height */
+  /* Glass, for the functional layer only (tab bar, floating controls) */
+  /* Real Liquid Glass (compared against a native app's tab bar frame by frame) is
+     almost clear: text behind it stays readable, only softened. The glassiness
+     comes from the rim — a thick bright lip all round, like the edge of a lens —
+     not from frosting. So: a faint tint, a small blur, and a strong rim. */
+  --glass-tint: color-mix(in srgb, var(--surface) 14%, transparent);
+  --glass-glow: rgba(255, 255, 255, 0.55);       /* the lens lip, all round the inside */
+  --glass-edge: rgba(255, 255, 255, 0.6);        /* light inner ring */
+  --glass-rim: rgba(0, 0, 0, 0.14);               /* iOS 27: the darkened edge around glass */
+  --glass-highlight: rgba(255, 255, 255, 0.95);   /* iOS 27: brighter specular highlight */
+  --lens: rgba(118, 118, 128, 0.12);   /* the selected tab's pill, tertiarySystemFill */
+  --fill-2: rgba(120, 120, 128, 0.16); /* secondarySystemFill: switch track when off */
+  --shadow-sm: none;
+  --shadow: none;
+  --shadow-lg: 0 6px 20px rgba(80, 70, 40, 0.08), 0 18px 48px -16px rgba(80, 70, 40, 0.14);
+  /* System stack: SF on Apple devices, the platform UI face elsewhere. Apple's
+     first principle is clarity, and the system face is what the OS optimises. */
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, "Helvetica Neue", Arial, sans-serif;
+  --font-body: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, "Helvetica Neue", Arial, sans-serif;
+
+  /* iOS type scale (pt). Body is 17 — the app previously ran 13-14. */
+  --t-large-title: 34px;
+  --t-title1: 28px;
+  --t-title2: 22px;
+  --t-title3: 20px;
+  --t-headline: 17px;
+  --t-body: 17px;
+  --t-callout: 16px;
+  --t-subhead: 15px;
+  --t-footnote: 13px;
+  --t-caption: 12px;
+
+  /* 8pt rhythm and a 44pt minimum hit target */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; --sp-6: 24px;
+  --tap: 44px;
+
+  /* Leading runs inverse to size: the bigger the text, the tighter it sets. */
+  --lh-title: 1.14;
+  --lh-body: 1.45;
+
+  /* ---- Motion ----
+     Published curves, not hand-rolled ones. The built-in CSS easings are too
+     weak to read as deliberate. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);      /* entering, exiting, default */
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);  /* moving on screen */
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);   /* the iOS sheet curve */
+  /* Springs are for gestures only: a released drag has velocity, and a spring
+     is what carries it through instead of restarting from rest. Sampled from
+     the spring solution at damping 0.8, response 0.3s — Apple's sheet values. */
+  --spring-settle: linear(0, 0.0198, 0.0707, 0.1418, 0.2248, 0.3131, 0.4019, 0.4877, 0.5682, 0.6418, 0.7078, 0.7659, 0.8162, 0.859, 0.8948, 0.9243, 0.9482, 0.9673, 0.9821, 0.9933, 1.0016, 1.0074, 1.0113, 1.0137, 1.0149, 1.0152, 1.0148, 1.014, 1.0129, 1.0116, 1.0102, 1.0089, 1.0076, 1.0064, 1.0053, 1.0043, 1.0034, 1.0027, 1.0021, 1.0015, 1.0011);
+  --spring-settle-dur: 402ms;
+  --press: 160ms;
+}
+
+/* ---- Alternate skins (data-theme on <html>) ---- */
+/* Night — dark garden */
+[data-theme="garden-night"] {
+  color-scheme: dark;
+  --bg: #161412; --bg-deep: #0e0d0b; --surface: #1f1c19; --surface-2: #25221e; --surface-3: #2d2924; --surface-4: #3a352e;
+  --border: #2c2823; --border-2: #423d34; --hover: #25221e; --sep: rgba(235, 235, 245, 0.16); --sep-strong: rgba(235, 235, 245, 0.2);
+  --text: #d6cfbf; --text-bright: #f0e7d2; --text-2: #b0a895; --text-3: #989182; --text-muted: #918874; --text-faint: #6c6152;
+  --accent: #8fbf86; --accent-hover: #a5d09a; --accent-soft: #2a3826; --accent-ink: #b8d8af; --on-accent: #10180f;
+  --ok: #8fbf86; --ok-soft: #2a3826; --warn: #d4a85e; --warn-soft: #3a2d18; --warn-ink: #d4a85e; --danger: #e08778; --danger-soft: #3b1f1a; --info: #7fa9c8; --info-soft: #1b2c39;
+  --cat-1-bg: #314030; --cat-1-fg: #b9d6ad; --cat-2-bg: #443a1e; --cat-2-fg: #ead8a0; --cat-3-bg: #443122; --cat-3-fg: #e8c4a4; --cat-4-bg: #432a2a; --cat-4-fg: #ecbaba;
+  --cat-5-bg: #322a48; --cat-5-fg: #ccc0e8; --cat-6-bg: #243a34; --cat-6-fg: #b4dcc9; --cat-7-bg: #243343; --cat-7-fg: #b6cfe4; --cat-8-bg: #3a342a; --cat-8-fg: #d8cdb4;
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.3); --shadow: 0 2px 8px rgba(0,0,0,0.35), 0 8px 20px -10px rgba(0,0,0,0.4); --shadow-lg: 0 10px 32px -16px rgba(0,0,0,0.6);
+  --glass-edge: rgba(255, 255, 255, 0.12); --glass-rim: rgba(0, 0, 0, 0.55); --glass-highlight: rgba(255, 255, 255, 0.22); --glass-glow: rgba(255, 255, 255, 0.10); --lens: rgba(118, 118, 128, 0.26); --fill-2: rgba(120, 120, 128, 0.36);
+}
+/* Rose quartz */
+[data-theme="warm-dark"] {
+  --bg: #f7f4f5; --bg-deep: #ede5e8; --surface: #ffffff; --surface-2: #faf6f7; --surface-3: #f1e9ec; --surface-4: #e6d8de;
+  --border: #ede1e5; --border-2: #ddc9d0; --sep: rgba(60, 60, 67, 0.13); --hover: #faf5f7;
+  --text: #3d3137; --text-bright: #2c2429; --text-2: #5f4d54; --text-3: #7a636a; --text-muted: #816976; --text-faint: #ae909f;
+  --accent: #c98a9b; --accent-hover: #b8718a; --accent-soft: #f4e3e9; --accent-ink: #884a5d; --on-accent: #29141a;
+}
+/* Sky mist */
+[data-theme="warm-light"] {
+  --bg: #f2f5f7; --bg-deep: #e2eaef; --surface: #ffffff; --surface-2: #f6f9fb; --surface-3: #eaf0f4; --surface-4: #d4e0e8;
+  --border: #e5edf2; --border-2: #d1dde4; --sep: rgba(60, 60, 67, 0.13); --hover: #f6f9fb;
+  --text: #34404a; --text-bright: #232a30; --text-2: #556270; --text-3: #5e6a75; --text-muted: #627281; --text-faint: #849caf;
+  --accent: #6fa3c0; --accent-hover: #538cab; --accent-soft: #def0f8; --accent-ink: #356b89; --on-accent: #142229;
+}
+/* Sage paper */
+[data-theme="cool-dark"] {
+  --bg: #f3f6f2; --bg-deep: #e4eae3; --surface: #ffffff; --surface-2: #f7faf6; --surface-3: #ebf0ea; --surface-4: #d6e0d5;
+  --border: #e6ede4; --border-2: #d2ddd0; --sep: rgba(60, 60, 67, 0.13); --hover: #f7faf6;
+  --text: #364036; --text-bright: #262d26; --text-2: #586458; --text-3: #616b62; --text-muted: #677468; --text-faint: #8a9e8c;
+  --accent: #7faa84; --accent-hover: #6a9670; --accent-soft: #e6f0e7; --accent-ink: #4a7251; --on-accent: #19241a;
+}
+/* Lavender */
+[data-theme="midnight"] {
+  --bg: #f5f4f8; --bg-deep: #e7e4ee; --surface: #ffffff; --surface-2: #f9f8fb; --surface-3: #eeebf3; --surface-4: #dad3e4;
+  --border: #e9e4ee; --border-2: #d6cee0; --sep: rgba(60, 60, 67, 0.13); --hover: #f9f8fb;
+  --text: #383540; --text-bright: #28252e; --text-2: #5a5567; --text-3: #6b6576; --text-muted: #746c84; --text-faint: #9f94af;
+  --accent: #9a8fc4; --accent-hover: #8474b3; --accent-soft: #ece8f5; --accent-ink: #6a5b9c; --on-accent: #1a1627;
+}
+
+html, body, #root { height: 100%; }
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  touch-action: manipulation;
+  /* The grey flash Safari paints on tap is the wrong shape and arrives late;
+     every control below draws its own press state instead. */
+  -webkit-tap-highlight-color: transparent;
+  /* Has to sit on html as well as body, or the page still rubber-bands as a
+     whole and drags the PWA's pull-to-refresh with it. */
+  overscroll-behavior: none;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  touch-action: manipulation;
+  overscroll-behavior: none;
+  line-height: var(--lh-body);
+}
+h1, h2, h3, .font-display { font-family: var(--font-display); font-weight: 700; line-height: var(--lh-title); }
+.safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+/* Seen dozens of times a day, so it only bridges the content swap — no travel,
+   nothing to wait through. */
+@keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
+.tab-content { animation: fadeIn 0.16s var(--ease-out); }
+
+/* ---- Buttons ---- */
+.btn {
+  min-height: var(--tap); padding: 11px 18px; border: none; background: var(--surface-3); color: var(--accent-ink);
+  border-radius: var(--r-capsule); cursor: pointer; font: 600 var(--t-subhead)/1.2 var(--font-body); display: inline-flex;
+  align-items: center; justify-content: center; gap: 6px; position: relative;
+  transition: transform var(--press) var(--ease-out), background var(--press) var(--ease-out);
+}
+.btn:active { transform: scale(0.97); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn svg { width: 16px; height: 16px; }
+.btn-primary { background: var(--accent); color: var(--on-accent); }
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-sm { min-height: 34px; padding: 7px 14px; font-size: var(--t-footnote); white-space: nowrap; }
+/* Small controls keep their look but get a 44pt hit area (Apple's minimum target). */
+.btn-sm::after, .nst-check::after, .nst-del::after, .nst-stepper button::after { content: ''; position: absolute; }
+.btn-sm::after { inset: -5px 0; }
+.nst-check::after { inset: -8px; border-radius: 50%; }
+.nst-del::after { inset: -4px 0; }
+.nst-stepper button::after { inset: -6px 0; }
+.btn-block { width: 100%; }
+
+/* ---- Form controls (16px prevents iOS focus-zoom) ---- */
+label { font: 400 var(--t-footnote) var(--font-body); color: var(--text-3); display: block; margin-bottom: 6px; letter-spacing: 0; }
+input, select, textarea {
+  width: 100%; min-height: var(--tap); padding: 11px 14px; background: var(--surface-2); border: none;
+  border-radius: var(--radius-sm); color: var(--text-bright); font-size: var(--t-body); font-family: var(--font-body);
+  font-weight: 400; box-shadow: inset 0 0 0 1px var(--sep); box-sizing: border-box; min-width: 0;
+}
+input::placeholder, textarea::placeholder { color: var(--text-faint); font-weight: 400; }
+input:focus, select:focus, textarea:focus {
+  outline: none; background: var(--surface);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+input[type="date"], input[type="time"] { -webkit-appearance: none; appearance: none; min-height: 48px; }
+
+/* ---- Login / onboarding ---- */
+.login-screen { display: flex; align-items: center; justify-content: center; padding: 1.5rem; }
+.login-box { background: var(--surface); border-radius: var(--radius-lg); padding: 2.5rem 2rem; max-width: 430px; width: 100%; box-shadow: var(--shadow-lg); }
+.login-tabs { display: flex; gap: 2px; background: var(--surface-3); padding: 2px; border-radius: 9px; margin-bottom: 1.5rem; }
+.login-tab { flex: 1; min-height: 34px; padding: 8px; text-align: center; border: none; background: transparent; color: var(--text-2); cursor: pointer; border-radius: 7px; font: 500 var(--t-subhead) var(--font-body); }
+.login-tab.active { background: var(--surface); color: var(--text-bright); box-shadow: 0 1px 3px rgba(0,0,0,.09); font-weight: 600; }
+
+/* ---- Generic ---- */
+.section-sub { color: var(--text-3); font-size: var(--t-footnote); font-weight: 400; line-height: 1.38; }
+.badge { display: inline-block; padding: 3px 9px; border-radius: 7px; font-size: var(--t-caption); font-weight: 600; letter-spacing: 0; }
+.b-wt { background: var(--accent-soft); color: var(--accent-ink); }
+.b-active { background: var(--ok-soft); color: var(--ok); }
+.alert { padding: 14px 16px; border-radius: var(--radius-sm); font-size: 13px; display: flex; gap: 10px; align-items: flex-start; line-height: 1.5; font-weight: 500; }
+.alert svg { width: 17px; height: 17px; flex: none; margin-top: 1px; }
+.alert-info { background: var(--info-soft); color: var(--text-2); }
+.empty-state { text-align: center; padding: 3rem 1rem; color: var(--text-3); font-weight: 500; }
+.empty-state .icon { margin-bottom: 1rem; opacity: 0.45; display: flex; justify-content: center; }
+
+/* ---- Toggle ---- */
+.toggle { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; }
+.toggle input[type="checkbox"] { position: absolute; opacity: 0; width: 0; height: 0; }
+.toggle-track { position: relative; flex: none; width: 51px; height: 31px; background: var(--fill-2); border-radius: var(--r-capsule); transition: background 200ms var(--ease-out); }
+.toggle-track::after { content: ''; position: absolute; top: 2px; right: 2px; width: 27px; height: 27px; background: #fff; border-radius: 50%; box-shadow: 0 3px 8px rgba(0,0,0,0.15), 0 3px 1px rgba(0,0,0,0.06); transition: transform 220ms var(--ease-out); }
+.toggle input:checked ~ .toggle-track { background: var(--ok); }
+/* RTL: the knob rests on the leading (right) side and travels left when on */
+.toggle input:checked ~ .toggle-track::after { transform: translateX(-20px); }
+.toggle input:disabled ~ .toggle-track { opacity: .45; }
+.toggle input:focus-visible ~ .toggle-track { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---- Theme picker ---- */
+.theme-picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.theme-option { border: none; border-radius: 16px; padding: 14px; cursor: pointer; background: var(--surface-2); box-shadow: var(--shadow-sm); text-align: right; }
+.theme-option.active { box-shadow: inset 0 0 0 2px var(--accent), var(--shadow-sm); }
+.theme-swatches { display: flex; gap: 6px; margin-bottom: 10px; }
+.theme-swatch { width: 28px; height: 28px; border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.05); }
+.theme-name { font-size: 13px; font-weight: 700; color: var(--text); }
+
+/* ============================================================
+   Nestly comp components (.nst-*)
+   ============================================================ */
+.nst-logo-tile { width: 40px; height: 40px; border-radius: 12px; background: var(--accent-soft); display: flex; align-items: center; justify-content: center; flex: none; color: var(--accent-ink); }
+.nst-card { background: var(--surface); border-radius: var(--radius); box-shadow: inset 0 0 0 1px var(--sep); padding: var(--sp-4); }
+.nst-row { display: flex; align-items: center; gap: 12px; background: var(--surface); border-radius: var(--radius); padding: 11px 14px; min-height: var(--tap); box-shadow: inset 0 0 0 1px var(--sep); }
+/* Pasted links and tracking numbers have no spaces to break at; without this
+   one of them widens the whole page and it scrolls sideways. */
+.nst-row p, .task-item p, .nst-card p { overflow-wrap: anywhere; }
+.nst-check { position: relative; flex: none; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--border-2); background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center; color: transparent;
+  transition: background 160ms var(--ease-out), border-color 160ms var(--ease-out), color 160ms var(--ease-out), transform var(--press) var(--ease-out); }
+.nst-check.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.nst-check svg { width: 14px; height: 14px; transition: transform 160ms var(--ease-out); }
+.nst-check:not(.on) svg { transform: scale(0.4); }
+
+/* progress meter (cleaning) */
+.nst-meter { height: 7px; border-radius: 99px; background: var(--surface-3); overflow: hidden; flex: 1; }
+.nst-meter { position: relative; }
+/* The fill is always full width and slides in from the right edge (inline
+   transform: translateX(100% - progress)), so a tick moves it on the compositor
+   instead of re-laying it out — and its rounded leading end never squashes. */
+.nst-meter > i { display: block; width: 100%; height: 100%; border-radius: 99px; background: var(--ok); transform: translateX(100%); transition: transform 250ms var(--ease-in-out); }
+.nst-meter.done > i { background: var(--ok); }
+.nst-stepper { display: flex; align-items: center; gap: 2px; background: var(--surface-3); border-radius: var(--r-capsule); padding: 2px; flex: none; }
+.nst-stepper button { position: relative; width: 34px; height: 32px; border: none; background: transparent; color: var(--text-2); cursor: pointer; border-radius: var(--r-capsule); display: flex; align-items: center; justify-content: center; }
+.nst-stepper button svg { width: 15px; height: 15px; }
+.nst-stepper .val { min-width: 24px; text-align: center; font: 600 14px var(--font-body); color: var(--text-bright); }
+.nst-del { position: relative; border: none; background: transparent; color: var(--text-3); cursor: pointer; padding: 10px; border-radius: var(--r-capsule); flex: none; display: inline-flex; align-items: center; justify-content: center; }
+.nst-del svg { width: 17px; height: 17px; }
+.reorder-btn { border: none; background: transparent; color: var(--text-muted); cursor: pointer; padding: 0 2px; line-height: 0; display: flex; }
+.reorder-btn:disabled { opacity: 0.3; cursor: default; }
+.nst-grip { border: none; background: transparent; color: var(--text-faint); cursor: grab; padding: 11px 6px; line-height: 0; display: flex; align-items: center; flex: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.nst-grip:active { cursor: grabbing; color: var(--text-muted); }
+.nst-tag { display: inline-flex; align-items: center; gap: 4px; font: 500 var(--t-caption) var(--font-body); letter-spacing: 0; padding: 3px 8px; border-radius: 6px; background: var(--surface-3); color: var(--text-3);
+  /* A badge stays one line; a long custom category gives way at its end. */
+  white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.nst-tag svg { flex: none; }
+/* A task that wasn't ticked and was carried over to today says where it came from. */
+.nst-tag-carried { background: var(--warn-soft); color: var(--warn-ink); font-weight: 600; }
+.nst-tag svg { width: 11px; height: 11px; }
+.nst-seg { position: relative; display: flex; gap: 2px; background: var(--surface-3); padding: 2px; border-radius: var(--r-capsule); }
+.nst-seg button { flex: 1; min-height: 32px; padding: 7px 10px; border: none; background: transparent; color: var(--text-2); font: 500 var(--t-subhead) var(--font-body); border-radius: var(--r-capsule); cursor: pointer; }
+.nst-seg button { position: relative; z-index: 1; }
+.nst-seg button.active { color: var(--text-bright); font-weight: 600; }
+/* The thumb is one element (<SegLens/>) that slides between segments, so the
+   selection travels instead of blinking from one button to the next. */
+.nst-seg-lens {
+  position: absolute; top: 2px; bottom: 2px; left: 0; width: 0; opacity: 0; pointer-events: none;
+  border-radius: var(--r-capsule); background: var(--surface);
+  box-shadow: 0 3px 8px rgba(0,0,0,.12), 0 3px 1px rgba(0,0,0,.04);
+  /* Segments are equal width, so only the position travels. */
+  transition: transform var(--spring-settle-dur) var(--spring-settle), opacity 150ms var(--ease-out);
+  will-change: transform;
+}
+/* Seven days and two arrows have to fit a 320pt phone even in a week of
+   two-digit dates, so the days may shrink below their content and close up. */
+.nst-daypick { display: flex; align-items: stretch; gap: clamp(3px, 1.6vw, 8px); min-width: 0; }
+.nst-day { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 2px; min-height: var(--tap); border-radius: var(--radius-sm); border: none; background: var(--surface-2); color: var(--text-3); cursor: pointer; }
+.nst-day .dow { font: 500 var(--t-caption) var(--font-body); letter-spacing: 0; }
+.nst-day .dnum { font: 600 var(--t-headline) var(--font-display); font-size: min(var(--t-headline), 4.6vw); color: var(--text-2); font-variant-numeric: tabular-nums; }
+.nst-day.today { box-shadow: inset 0 0 0 2px var(--accent); }
+.nst-day.today .dnum { color: var(--accent-ink); }
+.nst-day.sel { background: var(--accent); }
+.nst-day.sel .dow, .nst-day.sel .dnum { color: var(--on-accent); }
+.nst-day .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.nst-day.sel .dot { background: var(--on-accent); }
+.nst-chip { display: inline-flex; align-items: center; gap: 5px; padding: 8px 14px; border-radius: 30px; font: 500 var(--t-subhead) var(--font-body); border: none; cursor: pointer; white-space: nowrap; background: var(--surface); color: var(--text-2); box-shadow: inset 0 0 0 1px var(--sep); }
+.nst-chip.active { background: var(--accent); color: var(--on-accent); box-shadow: none; font-weight: 600; }
+.nst-chip svg { width: 14px; height: 14px; }
+.nst-avatar { width: 38px; height: 38px; border-radius: 50%; background: var(--accent); color: var(--on-accent); flex: none; display: flex; align-items: center; justify-content: center; font: 700 15px var(--font-body); }
+.nst-iconbtn { display: inline-flex; align-items: center; justify-content: center; width: var(--tap); height: var(--tap); background: var(--surface-2); border: none; border-radius: 50%; color: var(--text-2); cursor: pointer; flex: none; }
+.nst-iconbtn.plain { background: transparent; box-shadow: none; }
+.nst-iconbtn svg { width: 18px; height: 18px; }
+
+/* next-action banner */
+.next-action { background: var(--accent-soft); color: var(--accent-ink); border-radius: var(--radius); padding: var(--sp-4); display: flex; align-items: center; gap: 13px; border: none; }
+.next-action-ico { flex: none; display: flex; }
+.next-action-ico svg { width: 24px; height: 24px; }
+.next-action-body { flex: 1; min-width: 0; }
+.next-action-kicker { font-size: var(--t-footnote); font-weight: 400; letter-spacing: 0; opacity: 0.7; margin-bottom: 2px; }
+.next-action-title { font-family: var(--font-display); font-size: var(--t-title3); font-weight: 600; line-height: 1.25; color: var(--accent-ink); }
+.next-action-cta { background: var(--accent); color: var(--on-accent); border: none; min-height: 36px; padding: 8px 16px; border-radius: var(--r-capsule); font: 600 var(--t-footnote) var(--font-body); cursor: pointer; white-space: nowrap; flex: none; }
+.next-action.is-calm { background: var(--surface); box-shadow: inset 0 0 0 1px var(--sep); }
+.next-action.is-calm .next-action-title { color: var(--text-bright); }
+.next-action.is-calm .next-action-ico { color: var(--accent); }
+
+/* stat / category tiles */
+.section-overview { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.sec-tile { border-radius: 16px; padding: 14px 14px 12px; background: var(--cat-bg, var(--surface-3)); color: var(--cat-fg, var(--text-2)); display: flex; flex-direction: column; gap: 4px; cursor: pointer; min-height: 92px; border: 1px solid transparent; text-align: right; transition: transform var(--press) var(--ease-out); }
+.sec-tile:active { transform: scale(0.975); }
+.sec-tile-ico { opacity: .8; margin-bottom: 2px; }
+.sec-tile-ico svg { width: 20px; height: 20px; }
+.sec-tile-count { font-family: var(--font-display); font-size: var(--t-title1); font-weight: 600; line-height: 1; margin-top: auto; }
+.sec-tile-label { font-size: var(--t-footnote); font-weight: 500; opacity: 0.85; }
+
+/* task item */
+.task-item { background: var(--surface); padding: 11px 14px; border-radius: var(--radius); display: flex; gap: 12px; align-items: center; min-height: var(--tap); box-shadow: inset 0 0 0 1px var(--sep); }
+/* A ticked row dims with its tick rather than a frame ahead of it. */
+.nst-row, .task-item { transition: opacity 200ms var(--ease-out); }
+
+/* Time · category · person under a task title. Each piece stays whole; a long
+   name takes its own line and ends in an ellipsis instead of stacking word by word. */
+.nst-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; font-weight: 600; color: var(--text-muted); }
+.nst-meta > * { flex: none; }
+/* dir="auto" on the name: a Latin name in Hebrew text then loses its end, not its start. */
+.nst-meta > .nst-meta-who { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nst-clamp-3 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+
+/* Shopping row. On a narrow phone the quantity and delete controls step down
+   under the name together, so the name keeps a readable measure; from ~370px up
+   every row is one line. The basis is fixed, not content-sized, so all rows in a
+   list make the same choice and the steppers stay aligned. */
+.shop-row { flex-wrap: wrap; row-gap: 8px; }
+.shop-row > .shop-row-text { flex: 1 1 110px; min-width: 0; }
+.shop-row > .shop-row-ctrl { display: flex; align-items: center; gap: 12px; flex: none; margin-inline-start: auto; }
+
+/* A small heading inside a card, over a sub-list ("בלוז" on the Tasks page). */
+.nst-subhead { display: flex; align-items: center; gap: 6px; font: 600 var(--t-footnote) var(--font-body); color: var(--text-3); padding-top: 4px; }
+/* A schedule task shown on the Tasks page: tick it here, tap it to open its day. */
+.nst-sched-row { display: flex; align-items: center; gap: 8px; }
+.nst-sched-open { flex: 1; min-width: 0; padding: 0; border: none; background: transparent; text-align: right; cursor: pointer; color: inherit; }
+.nst-sched-open p { overflow-wrap: anywhere; }
+/* The "בלוז · מחר 09:00" line under a task that is also on the schedule — tap to change it. */
+.nst-on-schedule { margin-top: 4px; padding: 0; border: none; background: transparent; cursor: pointer; }
+
+/* Quick add (AI): what was understood, one tappable row per item — tap to leave it out. */
+.qa-review { display: flex; flex-direction: column; gap: 14px; }
+.qa-review section { display: flex; flex-direction: column; gap: 8px; }
+.qa-row { width: 100%; border: none; text-align: right; font: inherit; color: inherit; cursor: pointer; }
+.qa-row[aria-pressed="false"] .qa-row-body { opacity: 0.45; }
+.qa-row[aria-pressed="false"] .qa-row-title { text-decoration: line-through; }
+/* In the order sheet the tick means "ordered": what's still to order is the
+   work left, so it reads as normal, not as something dropped. */
+.order-list .qa-row[aria-pressed="false"] .qa-row-body { opacity: 1; }
+.order-list .qa-row[aria-pressed="false"] .qa-row-title { text-decoration: none; }
+.qa-row-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; transition: opacity 160ms var(--ease-out); }
+.qa-row-title { font: 400 17px var(--font-body); color: var(--text-bright); overflow-wrap: anywhere; }
+.qa-list { margin-inline-start: auto; width: auto; min-height: 30px; padding: 2px 10px; font: 600 var(--t-footnote) var(--font-body); border-radius: var(--r-capsule); }
+.qa-error { background: var(--danger-soft); color: var(--text-bright); }
+/* The ✨ entry points: the accent's ink on its soft fill, so they read as "AI" without shouting. */
+.nst-ai-btn { background: var(--accent-soft); color: var(--accent-ink); }
+@media (hover: hover) and (pointer: fine) { .nst-ai-btn:hover:not(:disabled) { background: var(--accent-soft); filter: brightness(0.97); } }
+/* While the AI works, the sparkle breathes — a slow opacity pulse, nothing that moves. */
+.nst-ai-pulse { animation: nst-ai-pulse 1.2s var(--ease-in-out) infinite alternate; }
+@keyframes nst-ai-pulse { from { opacity: 1; } to { opacity: 0.35; } }
+/* An AI panel inside a sheet or card: the same surface every time. */
+.nst-ai-panel { display: flex; flex-direction: column; gap: 10px; background: var(--surface-2); border-radius: 16px; padding: 12px; }
+.nst-ai-panel .nst-group { background: var(--surface); }
+.nst-ai-summary { display: flex; flex-direction: column; gap: 6px; }
+.nst-ai-summary-text { font: 400 var(--t-body)/1.5 var(--font-body); color: var(--text-bright); transition: opacity 200ms var(--ease-out); }
+
+/* Cleaning room header: content-sized, so a short name stays on one line with
+   its controls and only a long one sends them to the next line. */
+.room-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.room-head-lead { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; }
+.room-head-ctrl { display: flex; align-items: center; gap: 8px; flex: none; margin-inline-start: auto; }
+
+/* ---- Inset grouped list ----
+   A run of rows is one rounded section with hairlines between them — the
+   iOS list — not a stack of separately bordered cards. Rows keep an opaque
+   background (a row lifted for dragging must not turn see-through), so the
+   end rows take the section's corners instead of the container clipping. */
+/* ---- Liquid Glass ----
+   One material for every control that floats over content: the tab bar, the
+   top bar's buttons, the home chip. Compared frame by frame with a native iOS
+   tab bar: almost clear (text behind stays readable, only softened), and the
+   glass look comes from the rim — a bright lip all round the inside, a
+   specular top, a catch-light below and iOS 27's dark outer edge. */
+.nst-glass {
+  --glass-lip: 16px;
+  background: var(--glass-tint);
+  backdrop-filter: blur(2.5px) saturate(1.8) brightness(1.06);
+  -webkit-backdrop-filter: blur(2.5px) saturate(1.8) brightness(1.06);
+  border: 0.5px solid var(--glass-rim);
+  box-shadow:
+    inset 0 1.5px 1px var(--glass-highlight),
+    inset 0 -1px 1px var(--glass-edge),
+    inset 0 0 0 1px var(--glass-edge),
+    inset 0 0 var(--glass-lip) 2px var(--glass-glow),
+    0 10px 30px -10px rgba(0,0,0,.22), 0 2px 8px rgba(0,0,0,.06);
+}
+/* Small pieces get a thinner lip, or the glow fills them and they turn milky. */
+.nst-topbar .nst-glass { --glass-lip: 8px; box-shadow:
+    inset 0 1.5px 1px var(--glass-highlight), inset 0 -1px 1px var(--glass-edge),
+    inset 0 0 0 1px var(--glass-edge), inset 0 0 var(--glass-lip) 1px var(--glass-glow),
+    0 6px 16px -8px rgba(0,0,0,.2), 0 1px 4px rgba(0,0,0,.05); }
+.nst-bar-group { display: flex; align-items: center; padding: 2px; border-radius: var(--r-capsule); }
+.nst-bar-group .nst-iconbtn { background: transparent; }
+/* A pressed bar button swells into its own bubble of glass, then springs back. */
+.nst-bar-group .nst-iconbtn { transition: transform 380ms var(--spring-settle), background 200ms var(--ease-out), box-shadow 200ms var(--ease-out); }
+.nst-bar-group .nst-iconbtn:active {
+  position: relative; z-index: 1; transform: scale(1.16); transition-duration: 160ms;
+  background: color-mix(in srgb, var(--surface) 45%, transparent);
+  box-shadow: inset 0 1.5px 1px var(--glass-highlight), inset 0 0 0 1px var(--glass-edge), inset 0 0 10px var(--glass-glow), 0 6px 16px -6px rgba(0,0,0,.28);
+}
+
+.nst-group { position: relative; display: flex; flex-direction: column; background: var(--surface); border-radius: var(--radius); }
+/* The outline is an overlay: an inset shadow on the group would sit *under* the
+   rows' opaque backgrounds and vanish. A lifted row (z-index 5) still rises above it. */
+.nst-group::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--sep); pointer-events: none; }
+.nst-group > .nst-row, .nst-group > .task-item { position: relative; border-radius: 0; box-shadow: none; }
+.nst-group > :first-child { border-start-start-radius: var(--radius); border-start-end-radius: var(--radius); }
+.nst-group > :last-child { border-end-start-radius: var(--radius); border-end-end-radius: var(--radius); }
+/* The separator starts where the row's text starts, and runs to the trailing edge.
+   The offset is summed from the same tokens that size the leading pieces, so
+   resizing a check or a tile moves the hairline with it. */
+:root { --row-pad: 14px; --row-gap: 12px; --check: 28px; --grip-w: 29px; --bar-w: 5px; --tile: 42px; }
+.nst-group > * { --lead: var(--row-pad); }
+.nst-group > :has(> .nst-check:first-child) { --lead: calc(var(--row-pad) + var(--check) + var(--row-gap)); }
+.nst-group > :has(> span:first-child:empty + .nst-check) { --lead: calc(var(--row-pad) + var(--bar-w) + var(--check) + 2 * var(--row-gap)); }
+.nst-group > :has(> .nst-grip:first-child + span:empty + .nst-check) { --lead: calc(var(--row-pad) + var(--grip-w) + var(--bar-w) + var(--check) + 3 * var(--row-gap)); }
+.nst-group > :has(> .nst-tile:first-child),
+.nst-group > :has(> button:first-child > .nst-tile:first-child) { --lead: calc(var(--row-pad) + var(--tile) + var(--row-gap)); }
+.nst-tile { width: var(--tile); height: var(--tile); border-radius: 13px; display: flex; align-items: center; justify-content: center; flex: none; }
+.nst-group > * + *::before {
+  content: ''; position: absolute; top: 0; inset-inline: var(--lead) 0;
+  height: 1px; transform: scaleY(0.5); transform-origin: top; background: var(--sep-strong, var(--sep));
+  pointer-events: none;
+}
+/* A row lifted for dragging is its own card for the moment: no hairline across it. */
+[data-lifted]::before { opacity: 0; }
+/* Already inside a card or a sheet: the container is the section, so the group
+   dissolves into it and only the hairlines remain. The negative margin lines the
+   row text up with the container's own content edge. */
+.nst-card .nst-group, .nst-modal .nst-group { background: transparent; margin-inline: -14px; }
+.nst-card .nst-group::after, .nst-modal .nst-group::after { display: none; }
+.nst-group-header { margin: 0 16px 6px; font: 400 var(--t-footnote) var(--font-body); color: var(--text-3); display: flex; align-items: center; gap: 6px; }
+/* Rows inside a room card (cleaning) get the same hairlines. */
+.nst-line { background: var(--surface); }  /* opaque, so a row lifted for dragging hides what it passes over */
+.nst-line + .nst-line { position: relative; }
+.nst-line + .nst-line::before {
+  content: ''; position: absolute; top: -5px; inset-inline: 36px 0;       /* check + gap */
+  height: 1px; transform: scaleY(0.5); transform-origin: top; background: var(--sep-strong, var(--sep));
+}
+.nst-line + .nst-line:has(> .nst-grip:first-child)::before { inset-inline-start: 73px; }   /* grip + check */
+
+/* modal (bottom sheet) */
+/* The sheet arrives from the bottom edge and leaves through it. Symmetry is
+   what makes pull-to-dismiss obvious before anyone has tried it. Transitions
+   rather than keyframes, because a finger has to be able to retarget them
+   mid-flight. */
+.nst-modal-bg {
+  position: fixed; inset: 0; background: rgba(30,25,30,.34);
+  /* Enough to push the page back, not so much that you lose what you are on
+     top of — a scrim you cannot see through may as well be opaque. */
+  backdrop-filter: blur(14px) saturate(1.3); -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  z-index: 200; display: flex; align-items: flex-end; justify-content: center;
+  opacity: 1; transition: opacity 250ms var(--ease-out);
+}
+.nst-modal-bg[data-state="closed"] { opacity: 0; transition-duration: 200ms; }
+/* Keyboard avoidance (lib/keyboard): with the keyboard up, the sheet rides on top
+   of it and fits in what is left of the screen, as an iOS sheet does. The home
+   indicator is under the keyboard then, so its inset goes too. */
+.nst-modal-bg { padding-bottom: var(--kb, 0px); transition: opacity 250ms var(--ease-out), padding-bottom 300ms var(--ease-out); }
+.nst-modal-bg[data-kb] .nst-modal { max-height: calc(var(--vvh, 100dvh) - env(safe-area-inset-top, 0px) - 8px); --sheet-pad-b: 12px; }
+.nst-modal {
+  background: var(--surface); border-radius: 16px 16px 0 0;
+  --sheet-pad-b: calc(1.5rem + env(safe-area-inset-bottom));
+  padding: 1.5rem 1.4rem var(--sheet-pad-b);
+  width: 100%; max-width: 520px; max-height: 92dvh;
+  overflow-y: auto; -webkit-overflow-scrolling: touch;
+  /* Keep the bounce inside the sheet — without this, scrolling past the end
+     hands the gesture to the page behind and drags it too. */
+  overscroll-behavior: contain;
+  box-shadow: var(--shadow-lg);
+  transform: translateY(0);
+  transition: transform 500ms var(--ease-drawer);
+  will-change: transform;
+}
+.nst-modal[data-state="closed"] { transform: translateY(100%); transition-duration: 300ms; }
+/* While a finger owns it nothing else may: the transform is written straight to
+   the element on every move so it tracks one-to-one. */
+.nst-modal[data-dragging="true"], .nst-drawer[data-dragging="true"] { transition: none; }
+/* Released short of the threshold — settle on the spring, which keeps the
+   velocity the finger left behind. */
+.nst-modal[data-settling="true"], .nst-drawer[data-settling="true"] {
+  transition: transform var(--spring-settle-dur) var(--spring-settle);
+}
+/* The grabber is the affordance: it says "pull me" before anyone tries. */
+.nst-grabber { display: flex; justify-content: center; padding: 8px 0 12px; touch-action: none; cursor: grab; }
+.nst-grabber::before { content: ''; width: 36px; height: 5px; border-radius: 3px; background: var(--text-faint); }
+.nst-grabber:active { cursor: grabbing; }
+.nst-modal[data-draggable="true"] { padding-top: 0.6rem; }
+.nst-modal[data-draggable="true"] .nst-modal-head { touch-action: none; }
+
+.nst-modal-head { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) minmax(max-content, 1fr); align-items: center; gap: 8px; margin: 0 -6px 1rem; }
+/* Close on the leading edge, Done on the trailing edge, the title held in the centre
+   however wide the two side buttons are. */
+.nst-modal-head > :first-child { justify-self: start; }
+.nst-modal-head > :last-child { justify-self: end; }
+.nst-done { min-height: 36px; padding: 6px 16px; font-size: var(--t-subhead); white-space: nowrap; }
+.nst-modal-head h3 { font: 600 var(--t-headline) var(--font-display); color: var(--text-bright); margin: 0; text-align: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nst-modal-head .nst-close { width: var(--tap); height: var(--tap); border-radius: 50%; background: var(--surface-3); color: var(--text-2); }
+.nst-fields { display: flex; flex-direction: column; gap: 12px; }
+.nst-dropdown {
+  position: absolute; top: calc(100% + 8px); inset-inline-end: 0; min-width: 200px;
+  background: var(--surface); border-radius: 16px; box-shadow: var(--shadow-lg); padding: 7px; z-index: 90;
+  transform-origin: top left;
+  transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out);
+  @starting-style { opacity: 0; transform: scale(0.96); }
+}
+.nst-dropdown button { display: block; width: 100%; min-height: var(--tap); text-align: right; padding: 11px 14px; border: none; background: transparent; color: var(--text-2); font: 500 var(--t-subhead) var(--font-body); border-radius: 12px; cursor: pointer; }
+.nst-dropdown button.on { color: var(--accent-ink); font-weight: 700; }
+
+.nst-collapse { display: grid; grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows 200ms var(--ease-out), opacity 200ms var(--ease-out); }
+.nst-collapse > * { min-height: 0; display: flex; flex-direction: column; gap: 9px; }
+.nst-collapse[data-open="false"] { grid-template-rows: 0fr; opacity: 0; }
+.nst-collapse[data-moving="true"] > *, .nst-collapse[data-open="false"] > * { overflow: hidden; }
+/* Closed and settled: out of the tab order, not just out of sight. */
+.nst-collapse[data-open="false"][data-moving="false"] > * { visibility: hidden; }
+
+/* section title inside cards */
+.nst-card-title { font: 600 19px var(--font-display); color: var(--text-bright); display: flex; align-items: center; gap: 9px; margin: 0; }
+.nst-card-title svg { color: var(--text-3); width: 19px; height: 19px; flex: none; }
+.nst-card-title { overflow-wrap: anywhere; }
+.page-title { font: 700 var(--t-large-title) var(--font-display); color: var(--text-bright); line-height: 1.12; margin: 0; }
+
+/* ============================================================
+   Layout — sidebar (desktop) + bottom nav (mobile)
+   ============================================================ */
+.nst-root { min-height: 100dvh; position: relative; }
+.nst-root::before {
+  content: ''; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background: radial-gradient(60% 45% at 8% 0%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 60%),
+              radial-gradient(50% 35% at 100% 100%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 60%);
+}
+.nst-shell { position: relative; z-index: 1; display: flex; min-height: 100dvh; }
+.nst-sidebar { position: fixed; top: 0; bottom: 0; inset-inline-end: 0; width: 252px; background: var(--surface); border-inline-start: 1px solid var(--border); box-shadow: var(--shadow); display: flex; flex-direction: column; z-index: 80; }
+.nst-side-head { display: flex; align-items: center; gap: 11px; padding: 20px 16px 14px; }
+.nst-nav { flex: 1; overflow-y: auto; padding: 8px 12px; display: flex; flex-direction: column; gap: 2px; }
+.nst-nav-item { display: flex; align-items: center; gap: 12px; padding: 10px 13px; border-radius: 11px; border: none; background: transparent; color: var(--text-2); font: 500 var(--t-callout) var(--font-body); cursor: pointer; text-align: right; position: relative; width: 100%; min-height: var(--tap); }
+.nst-nav-item.active { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+.nst-nav-item.active::before { content: ''; position: absolute; inset-inline-end: -12px; top: 50%; transform: translateY(-50%); width: 3px; height: 19px; border-radius: 3px 0 0 3px; background: var(--accent); }
+.nst-nav-item svg { width: 19px; height: 19px; flex: none; }
+.nst-side-foot { padding: 12px; border-top: 0.5px solid var(--sep); }
+.nst-main { flex: 1; margin-inline-end: 252px; min-width: 0; display: flex; flex-direction: column; }
+/* A bar is a material the content slides under, not a panel sitting on top of
+   it: at the top of a page it is plain background with no edge, and it only
+   frosts over and grows a hairline once something has scrolled beneath it. */
+.nst-topbar {
+  position: sticky; top: 0; z-index: 60; display: flex; align-items: center; gap: 10px;
+  padding: 10px 16px; padding-top: calc(10px + env(safe-area-inset-top));
+  background: transparent; border-bottom: 0.5px solid transparent;
+  /* The blur is always on — at the top nothing is under the bar yet, so it
+     blurs nothing — and only the tint and hairline fade in. Transitioning
+     backdrop-filter itself re-rasterises the blur every frame, which Safari
+     drops frames on in the middle of a scroll. */
+  backdrop-filter: blur(20px) saturate(1.8);
+  -webkit-backdrop-filter: blur(20px) saturate(1.8);
+  transition: background .25s var(--ease-out), border-color .25s var(--ease-out);
+}
+/* iOS 27: a bar carrying a title and several controls firms into a uniform,
+   mostly opaque band once content is beneath it, so its text stays legible over
+   whatever scrolls past (a thin translucent fade let busy rows show through). */
+.nst-topbar[data-scrolled="true"] {
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  border-bottom-color: var(--sep);
+}
+.nst-topbar-title { font: 600 var(--t-headline) var(--font-display); color: var(--text-bright); white-space: nowrap; opacity: 1; transition: opacity 200ms var(--ease-out); }
+.nst-topbar[data-title="hidden"] .nst-topbar-title { opacity: 0; max-width: 0; } /* hidden, it gives its room to the home name */
+/* A long home name ("בית משפחת וייסברג־אבוחצירה — דירה 14…") must not push the
+   controls off the screen: the name gives way with an ellipsis (the full name is
+   in its title and in the switcher), the controls never shrink. */
+.nst-topbar-title { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
+.nst-topbar-home { position: relative; min-width: 0; max-width: 52%; }
+.nst-topbar-home > .nst-chip { max-width: 100%; }
+.nst-chip-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.nst-topbar .nst-bar-group { flex: none; }
+.nst-content { flex: 1; max-width: 920px; width: 100%; margin: 0 auto; padding: var(--sp-5) var(--sp-4) 6rem; }
+.nst-bottomnav { display: none; }
+.user-chip { display: flex; align-items: center; gap: 11px; background: var(--surface-2); padding: 8px 12px 8px 8px; border-radius: 12px; border: none; cursor: pointer; width: 100%; }
+.user-chip strong { display: block; font: 600 var(--t-subhead) var(--font-body); color: var(--text-bright); }
+.user-chip span.sub { display: block; font: 500 11px var(--font-body); color: var(--text-muted); }
+
+@media (max-width: 1024px) {
+  .nst-sidebar { display: none; }
+  .nst-main { margin-inline-end: 0; }
+  .nst-content { padding: var(--sp-4) var(--sp-4) calc(96px + env(safe-area-inset-bottom)); }
+  /* The tab bar floats above the content on glass, inset from the screen's
+     rounded corners, so the page scrolls visibly underneath it. */
+  .nst-bottomnav {
+    display: block; position: fixed; z-index: 80;
+    inset-inline: 12px; bottom: max(10px, env(safe-area-inset-bottom));
+    padding: 4px; border-radius: var(--r-capsule);   /* material: .nst-glass */
+  }
+  .nst-bn-grid { display: flex; max-width: 760px; margin: 0 auto; }
+  .nst-bn-grid::-webkit-scrollbar { display: none; }
+  .nst-bn { flex: 1 1 0; min-width: 0; min-height: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 6px 4px; border: none; border-radius: var(--r-capsule); background: transparent; color: var(--text-2); font: 600 11px var(--font-body); cursor: pointer; white-space: nowrap; text-decoration: none; }
+  .nst-bn.active { color: var(--accent-ink); }
+  /* The selection lens: one piece of glass that slides (on a spring, with a
+     liquid stretch) to whichever tab is current — grey over white, milky over colour. */
+  .nst-bn-grid { position: relative; }
+  .nst-bn-lens {
+    position: absolute; top: 0; bottom: 0; left: 0; width: 0; opacity: 0;
+    border-radius: var(--r-capsule); pointer-events: none;
+    background: linear-gradient(var(--lens), var(--lens)), color-mix(in srgb, var(--surface) 30%, transparent);
+    box-shadow: inset 0 1px 1px var(--glass-highlight), inset 0 0 0 1px var(--glass-edge), inset 0 0 10px var(--glass-glow);
+    transition: transform var(--spring-settle-dur) var(--spring-settle), width var(--spring-settle-dur) var(--spring-settle), opacity 150ms var(--ease-out);
+    will-change: transform;
+  }
+  .nst-bn { z-index: 1; }
+  .nst-bn svg { width: 24px; height: 24px; stroke-width: 1.9; }
+  .nst-bn.active svg { stroke-width: 2.4; }
+}
+@media (min-width: 600px) {
+  /* Centred, so it has no edge to come from: the modal recipe, not the sheet. */
+  .nst-modal-bg { align-items: center; }
+  .nst-modal {
+    border-radius: 26px; transform-origin: center;
+    transition: opacity 250ms var(--ease-out), transform 250ms var(--ease-out);
+  }
+  .nst-modal[data-state="closed"] { opacity: 0; transform: scale(0.96); transition-duration: 200ms; }
+  .nst-grabber { display: none; }
+}
+
+/* ---- Menu: the button in the middle of the tab bar, and its sheet ---- */
+.nst-bn-menu { flex: none; width: 64px; display: grid; place-items: center; border: none; background: none; padding: 0; cursor: pointer; z-index: 1; -webkit-tap-highlight-color: transparent; }
+.nst-bn-menu-disc {
+  width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--accent); color: var(--on-accent);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 38%, transparent), inset 0 1px 0 rgba(255,255,255,.25);
+  transition: transform var(--press) var(--ease-out);
+}
+.nst-bn-menu-disc svg { width: 24px; height: 24px; stroke-width: 2.3; }
+.nst-bn-menu:active .nst-bn-menu-disc { transform: scale(0.92); }
+.nst-bn-spacer { visibility: hidden; pointer-events: none; }
+
+/* A dish's meal (lunch / dinner / either): a segmented control under the sheet's title. */
+.dish-meal { display: flex; align-items: center; gap: 12px; margin-bottom: 1rem; }
+.dish-meal-label { flex: none; font: 600 var(--t-subhead) var(--font-body); color: var(--text-2); }
+.dish-meal .nst-seg { flex: 1; }
+
+/* Who is in a task list: the home's people as rows, a circle-check each (iOS
+   multi-select); "me" is always in, so its check is shown but can't be changed. */
+.list-person { width: 100%; border: none; text-align: start; font: 400 var(--t-body)/1.3 var(--font-body); color: var(--text-bright); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background 120ms var(--ease-out); }
+.list-person:active:not(:disabled) { background: var(--lens); transition-duration: 0ms; }
+.list-person:disabled { cursor: default; }
+.list-person:disabled .nst-check { opacity: .5; }
+.list-person-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.list-person-me { font: 400 var(--t-footnote) var(--font-body); color: var(--text-3); }
+
+/* The menu sheet: an iOS menu in the app's own look. The AI on top as the medium
+   menu's row of icon-over-label buttons (tinted, as the app's AI buttons are);
+   below it every section as a plain row — symbol and name, no separators, as in a
+   menu or a sidebar — and the current one in the tab bar's lens, in the accent. */
+.menu-ai { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.menu-ai-btn {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px;
+  min-height: 78px; padding: 12px 8px; border: none; border-radius: 18px;
+  background: var(--accent-soft); color: var(--accent-ink);
+  font: 600 var(--t-subhead)/1.2 var(--font-body); text-align: center; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; transition: transform var(--press) var(--ease-out), opacity var(--press) var(--ease-out);
+}
+.menu-ai-btn svg { width: 24px; height: 24px; }
+.menu-ai-btn:active { transform: scale(0.97); opacity: .85; }
+
+.menu-list { display: flex; flex-direction: column; gap: 2px; margin: 0 -8px; }
+.menu-item {
+  display: flex; align-items: center; gap: 14px; width: 100%; min-height: 48px; padding: 0 12px;
+  border: none; border-radius: 14px; background: none; color: var(--text-bright); text-align: start; text-decoration: none;
+  font: 400 var(--t-body)/1.3 var(--font-body); cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: background 120ms var(--ease-out);
+}
+.menu-item > svg { flex: none; width: 22px; height: 22px; color: var(--text-3); }
+.menu-item-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-item:active:not(:disabled) { background: var(--lens); transition-duration: 0ms; }
+.menu-item.is-current { background: var(--lens); color: var(--accent-ink); font-weight: 600; }
+.menu-item.is-current > svg { color: var(--accent-ink); }
+.menu-item .nst-check { width: 24px; height: 24px; }
+.menu-item:disabled { cursor: default; }
+.menu-item:disabled > * { opacity: .4; }
+@media (hover: hover) and (pointer: fine) { .menu-item:hover:not(:disabled):not(.is-current) { background: var(--hover); } }
+
+.menu-edit { margin-top: 16px; }
+.menu-foot { margin: 10px 4px 0; font: 400 var(--t-footnote)/1.4 var(--font-body); color: var(--text-3); }
+.menu-version { text-align: center; margin-top: 12px; }
+
+/* The editor's preview of the tab bar. */
+.menu-bar-preview {
+  display: flex; align-items: center; height: 60px; padding: 0 8px; margin-bottom: 14px;
+  border-radius: var(--r-capsule); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--sep);
+}
+.menu-bar-item { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--text-2); }
+.menu-bar-item svg { width: 21px; height: 21px; }
+.menu-bar-item small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 11px var(--font-body); }
+.menu-bar-disc { flex: none; width: 42px; height: 42px; margin: 0 6px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); }
+.menu-bar-disc svg { width: 21px; height: 21px; stroke-width: 2.3; }
+
+
+/* ============================================================
+   Response, hover and accessibility
+   ============================================================ */
+
+/* Feedback belongs on touch-down, not on release: :active fires the moment a
+   finger lands, which is the whole reason a native control feels connected to
+   the hand. Everything tappable answers, and since the OS tap highlight is
+   switched off above, everything tappable *has* to. */
+.btn, .nst-chip, .nst-iconbtn, .nst-check, .nst-del, .sec-tile, .nst-day,
+.nst-seg button, .nst-stepper button, .login-tab, .theme-option, .user-chip,
+.next-action-cta, .nst-dropdown button, .nst-drawer-item, .nst-nav-item,
+.nst-bn, .reorder-btn {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+/* Controls shrink under the finger; rows in a list dim instead, the way a
+   table row does on iOS — a scaling list row looks like it came loose. */
+.nst-chip:active, .nst-iconbtn:active, .nst-check:active, .nst-del:active,
+.nst-day:active, .nst-seg button:active, .nst-stepper button:active,
+.login-tab:active, .theme-option:active, .next-action-cta:active,
+.reorder-btn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+.nst-nav-item:active, .nst-drawer-item:active,
+.nst-dropdown button:active, .user-chip:active { background-color: var(--hover); }
+/* A tab bar item has no plate to tint, so it answers by dimming. */
+.nst-bn { position: relative; transition: transform 380ms var(--spring-settle), background 200ms var(--ease-out), box-shadow 200ms var(--ease-out), color var(--press) var(--ease-out); }
+/* Pressed: the tab swells into a glass bubble that rises out of the bar, then
+   settles back on release (on a spring) — the Liquid Glass touch response. */
+.nst-bn:active {
+  z-index: 1; transform: scale(1.14); transition-duration: 160ms;
+  background: color-mix(in srgb, var(--surface) 45%, transparent);
+  box-shadow: inset 0 1.5px 1px var(--glass-highlight), inset 0 0 0 1px var(--glass-edge),
+              inset 0 0 14px var(--glass-glow), 0 8px 22px -8px rgba(0,0,0,.28);
+}
+.btn, .nst-chip, .nst-iconbtn, .nst-check, .nst-del, .sec-tile, .nst-day,
+.nst-seg button, .nst-stepper button, .login-tab, .theme-option,
+.next-action-cta, .reorder-btn {
+  transition: transform var(--press) var(--ease-out), background var(--press) var(--ease-out),
+              color var(--press) var(--ease-out), opacity var(--press) var(--ease-out);
+}
+.nst-nav-item, .nst-drawer-item, .nst-dropdown button, .user-chip {
+  transition: background var(--press) var(--ease-out), color var(--press) var(--ease-out);
+}
+/* Text still has to be selectable where it is content rather than a control. */
+input, textarea, p, li, h1, h2, h3, .nst-card-title, .page-title {
+  -webkit-user-select: auto;
+  user-select: auto;
+}
+
+/* Hover is a mouse idea. On a touchscreen the browser fakes it on tap and the
+   highlight then sticks until you touch something else, so gate every one. */
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover { background: var(--surface-4); }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .nst-stepper button:hover { background: var(--surface-3); color: var(--text-bright); }
+  .nst-del:hover { color: var(--danger); background: var(--danger-soft); }
+  .reorder-btn:hover:not(:disabled) { color: var(--text-bright); }
+  .nst-iconbtn:hover { color: var(--text-bright); }
+  .nst-dropdown button:hover { background: var(--surface-2); color: var(--text-bright); }
+  .nst-nav-item:hover { background: var(--hover); color: var(--text-bright); }
+  .nst-drawer-item:hover { background: var(--surface-2); color: var(--text-bright); }
+}
+
+/* Toasts (Sonner): the headline carries the weight, the name under it recedes.
+   Sonner's own stylesheet wins the cascade, hence the two !importants. */
+[data-sonner-toast] [data-title] { font-weight: 600 !important; }
+[data-sonner-toast] [data-description] { color: var(--text-3) !important; font-size: var(--t-footnote) !important; }
+
+/* Keyboard focus must stay visible even though the pointer states are quiet. */
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+
+/* --- Accessibility settings are three independent switches, not one --- */
+
+/* Motion off means fewer and gentler, not nothing: colour and opacity still
+   carry every state change, and the spinner still spins — only travel and
+   scale are dropped. A blanket rule over * would take the loading indicator
+   with it. */
+@media (prefers-reduced-motion: reduce) {
+  .menu-ai-btn:active { transform: none; }
+  html { scroll-behavior: auto; }
+  .tab-content { animation-name: none; }
+  .nst-modal, .nst-drawer {
+    transform: none !important;
+    transition: opacity 200ms var(--ease-out) !important;
+  }
+  .nst-modal[data-state="closed"], .nst-drawer[data-state="closed"] { opacity: 0; }
+  .nst-meter > i { transition: none; }
+  .nst-bn:active, .nst-bar-group .nst-iconbtn:active { transform: none; }
+  .nst-bn-lens, .nst-seg-lens { transition: opacity 150ms var(--ease-out); }  /* it moves, but doesn't travel */  /* no swelling; the glass background still marks the press */
+  /* The section still opens and closes — it just stops sliding open. */
+  .nst-collapse { transition: opacity 200ms var(--ease-out); }
+  /* Keep the fade, drop the growing-out-of-the-corner. */
+  .nst-dropdown { transform: none !important; transition: opacity 150ms var(--ease-out); }
+  .nst-check svg { transition: none; }
+  .nst-check:not(.on) svg { transform: none; }
+  .btn:active, .sec-tile:active, .nst-chip:active, .nst-iconbtn:active,
+  .nst-check:active, .nst-del:active, .nst-day:active, .nst-seg button:active,
+  .nst-stepper button:active, .login-tab:active, .theme-option:active,
+  .next-action-cta:active, .reorder-btn:active:not(:disabled) {
+    transform: none;
+    opacity: 0.6;
+  }
+}
+
+/* Transparency off: the frosted bars and the sheet scrim become solid. Blur is
+   expensive to read through for some people, and the setting exists to say so. */
+@media (prefers-reduced-transparency: reduce) {
+  .nst-topbar, .nst-bottomnav, .nst-modal-bg, .nst-drawer-wrap {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .nst-topbar[data-scrolled="true"] { background: var(--bg); }
+  .nst-bottomnav, .nst-glass { background: var(--surface); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .nst-modal-bg, .nst-drawer-wrap { background: rgba(30, 25, 30, 0.6); }
+}
+
+/* Contrast up: the hairlines that carry the layout get real weight, and muted
+   text stops being muted. */
+@media (prefers-contrast: more) {
+  :root { --sep: rgba(60, 60, 67, 0.5); --sep-strong: rgba(60, 60, 67, 0.6); --text-3: var(--text-2); --text-muted: var(--text-3); }
+  [data-theme="garden-night"] { --sep: rgba(235, 235, 245, 0.55); --sep-strong: rgba(235, 235, 245, 0.6); }
+  .nst-bottomnav, .nst-glass { border-color: var(--sep); }
+  .nst-card, .nst-row, .task-item, .nst-chip { box-shadow: inset 0 0 0 1.5px var(--sep); }
+  .nst-group::after { box-shadow: inset 0 0 0 1.5px var(--sep); }
+  .nst-topbar { border-bottom-color: var(--sep); }
+  .nst-check { border-width: 2px; }
+}
+
+/* ✨ sheet tabs */
+.qa-tabs { margin-bottom: 1rem; }
+
+/* Quick add: attached pictures */
+.qa-shots { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.qa-shot { position: relative; width: 64px; height: 64px; border-radius: 12px; overflow: hidden; background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--sep); flex: none; }
+.qa-shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.qa-shot-x {
+  position: absolute; top: 3px; inset-inline-end: 3px; width: 22px; height: 22px; border-radius: 50%; border: none; padding: 0;
+  display: grid; place-items: center; background: rgba(0,0,0,.55); color: #fff; cursor: pointer;
+}
+/* The visible dot is small; the finger gets a full tap target around it. */
+.qa-shot-x::before { content: ''; position: absolute; inset: -10px; }
+.qa-attach { min-height: 40px; }
+
+/* Ask the home */
+.ask { display: flex; flex-direction: column; gap: 12px; }
+.ask-intro { display: flex; flex-direction: column; gap: 12px; }
+.ask-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.ask-chips .nst-chip { white-space: normal; text-align: right; }
+.ask-log { display: flex; flex-direction: column; gap: 14px; }
+/* Sent messages sit on the trailing edge, as in a mirrored (RTL) Messages app. */
+.ask-q {
+  align-self: flex-end; max-width: 85%; padding: 9px 14px; border-radius: 18px; border-end-end-radius: 6px;
+  background: var(--accent-soft); color: var(--text-bright); font: 400 var(--t-body)/1.4 var(--font-body);
+  overflow-wrap: anywhere; scroll-margin-top: 12px;
+}
+.ask-a { display: flex; flex-direction: column; gap: 10px; }
+.ask-a-text { font: 400 var(--t-body)/1.55 var(--font-body); color: var(--text-bright); white-space: pre-line; overflow-wrap: anywhere; }
+.ask-a-text > svg { color: var(--accent); vertical-align: -2px; }
+.ask-thinking { color: var(--text-muted); }
+.ask-action { gap: 10px; }
+.ask-action-ico { flex: none; color: var(--accent); display: grid; }
+.ask-action-ico svg { width: 20px; height: 20px; }
+.ask-action[data-state="failed"] .nst-meta { color: var(--danger); }
+.ask-action .btn { flex: none; }
+.ask-action[data-state="done"] .ask-action-ico, .ask-action[data-state="done"] .nst-meta { color: var(--ok, var(--accent)); }
+.ask-composer {
+  /* Sticky stops at the sheet's padding; the negative offset takes it down to the edge. */
+  position: sticky; bottom: calc(-1 * var(--sheet-pad-b)); z-index: 1;
+  display: flex; gap: 8px; align-items: center;
+  margin: 0 -1.4rem calc(-1 * var(--sheet-pad-b)); padding: 10px 1.4rem max(12px, calc(var(--sheet-pad-b) - 12px));
+  background: var(--surface);
+}
+.ask-composer input { flex: 1; min-width: 0; border-radius: var(--r-capsule); padding-inline: 16px; }
+.ask-send {
+  flex: none; width: 40px; height: 40px; border-radius: 50%; border: none; display: grid; place-items: center; cursor: pointer;
+  background: var(--accent); color: var(--on-accent); transition: opacity 150ms var(--ease-out), transform var(--press) var(--ease-out);
+}
+.ask-send:disabled { opacity: .35; cursor: default; }
+.ask-send:active:not(:disabled) { transform: scale(0.94); }
+.ask-new { align-self: center; border: none; background: none; color: var(--accent-ink); font: 600 var(--t-footnote) var(--font-body); padding: 4px 12px; cursor: pointer; }
+
+/* Settings: AI usage and credit */
+.ai-usage-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ai-usage-tile { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border-radius: 16px; background: var(--surface-3); min-width: 0; }
+.ai-usage-label { font: 600 var(--t-footnote) var(--font-body); color: var(--text-muted); }
+.ai-usage-num { font: 600 var(--t-title1)/1.1 var(--font-display); color: var(--text-bright); font-variant-numeric: tabular-nums; text-align: right; }
+.ai-usage-sub { font-size: 12px; color: var(--text-muted); overflow-wrap: anywhere; }
+.ai-usage-pace { margin-top: 8px; }
+.ai-usage-list { display: flex; flex-direction: column; margin: 10px 0 14px; }
+.ai-usage-list > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 9px 0; border-bottom: 1px solid var(--border); }
+.ai-usage-list > div:last-child { border-bottom: none; }
+.ai-usage-list dt { color: var(--text-2); font-size: 15px; }
+.ai-usage-list dd { margin: 0; color: var(--text-bright); font-size: 15px; font-variant-numeric: tabular-nums; }
+.ai-usage-features { display: flex; flex-wrap: wrap; gap: 6px; }
+.ai-balance-field { display: flex; align-items: center; gap: 8px; }
+.ai-balance-field span { font: 600 20px var(--font-display); color: var(--text-muted); }
+.ai-balance-field input { flex: 1; min-width: 0; font-size: 20px; }
+
+/* Weekly menu: a dinner per day */
+.dinner-row { width: 100%; border: none; font: inherit; color: inherit; text-align: right; cursor: pointer; gap: 12px; }
+.dinner-day { flex: none; width: 64px; display: flex; flex-direction: column; gap: 1px; }
+.dinner-day b { font: 600 15px var(--font-body); color: var(--text-bright); }
+.dinner-day span { font: 600 12px var(--font-body); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.dinner-row[data-today] .dinner-day b { color: var(--accent-ink); }
+.dinner-row[data-today] .dinner-day span { color: var(--accent-ink); opacity: .8; }
+.dinner-dish { flex: 1; min-width: 0; font: 400 17px var(--font-body); color: var(--text-bright); overflow-wrap: anywhere; }
+.dinner-dish.is-empty { color: var(--accent-ink); font-size: 15px; font-weight: 600; opacity: .85; }
+.dinner-chev { flex: none; color: var(--text-faint); }
+.dinner-pick { width: 100%; border: none; font: 400 17px var(--font-body); color: var(--text-bright); text-align: right; cursor: pointer; justify-content: space-between; }
+.dinner-pick > span { min-width: 0; overflow-wrap: anywhere; }
+.dinner-plus { flex: none; color: var(--accent); }
+.dinner-new { justify-content: flex-start; color: var(--accent-ink); font-weight: 600; }
+@media (hover: hover) and (pointer: fine) { .dinner-row:hover, .dinner-pick:hover:not(:disabled) { background: var(--surface-2); } }
+.dinner-row:active, .dinner-pick:active:not(:disabled) { background: var(--surface-2); }
+
+/* Schedule: the day's meals, above its tasks (like an all-day event) */
+.sched-meal { width: 100%; border: none; font: inherit; color: inherit; text-align: right; cursor: pointer; gap: 12px; }
+.sched-meal-lines { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sched-meal-lines p { font: 400 16px var(--font-body); color: var(--text-bright); overflow-wrap: anywhere; }
+.sched-meal-type { font: 600 13px var(--font-body); color: var(--text-muted); margin-inline-end: 6px; }
+.sched-meal:active { background: var(--surface-2); }
+
+/* Shopping: search the list, and update it with AI */
+.shop-tools { display: flex; gap: 8px; align-items: center; }
+.shop-search {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; margin: 0;
+  padding: 0 12px; min-height: 44px; border-radius: var(--r-capsule); background: var(--surface-3); color: var(--text-muted);
+}
+.shop-search input { flex: 1; min-width: 0; border: none; background: transparent; box-shadow: none; padding: 0; min-height: 44px; font: 400 16px var(--font-body); color: var(--text-bright); }
+.shop-search input:focus { outline: none; box-shadow: none; }
+.shop-search input::-webkit-search-cancel-button { display: none; }
+.shop-search button { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: none; background: var(--surface); color: var(--text-2); cursor: pointer; }
+.shop-tools .nst-ai-btn { flex: none; min-height: 44px; }
+.shop-nomatch { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 1.5rem 1rem; color: var(--text-muted); text-align: center; overflow-wrap: anywhere; }
+
+/* ---- long press: quick actions ------------------------------------------- */
+/* A held row must not start iOS text selection or its callout menu. */
+.lp { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.action-row { width: 100%; border: none; cursor: pointer; text-align: start; font: 400 17px var(--font-body); color: var(--text-bright); }
+.action-row:active { background: var(--hover); }
+.action-row .action-ico { flex: none; display: flex; color: var(--accent); }
+.action-row .action-ico svg { width: 19px; height: 19px; }
+.action-row .action-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.action-row .action-text small { font: 400 13px var(--font-body); color: var(--text-muted); }
+.action-row .action-more { flex: none; color: var(--text-muted); }
+.action-row.is-danger, .action-row.is-danger .action-ico { color: var(--danger); }
+
+/* ---- supermarket mode ------------------------------------------------------ */
+.shop-mode { position: fixed; inset: 0; z-index: 150; background: var(--bg); display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); }
+.shop-mode-top { display: flex; align-items: center; gap: 12px; padding: 12px 16px 8px; }
+.shop-mode-title { font: 700 24px var(--font-display, var(--font-body)); color: var(--text-bright); }
+.shop-mode-sub { font: 500 14px var(--font-body); color: var(--text-muted); margin-top: 2px; }
+.shop-mode-meter { height: 4px; margin: 0 16px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
+.shop-mode-meter > span { display: block; height: 100%; background: var(--accent); transform-origin: right; transition: transform 300ms var(--ease-out); }
+.shop-mode-tools { display: flex; gap: 8px; flex-wrap: wrap; padding: 12px 16px 4px; }
+.shop-mode-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 8px 16px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 14px; }
+.shop-mode-row { width: 100%; border: none; cursor: pointer; text-align: start; min-height: 60px; gap: 14px; -webkit-user-select: none; user-select: none; }
+.shop-mode-row:active { background: var(--hover); }
+.shop-mode-row .nst-check { width: 32px; height: 32px; }
+.shop-mode-name { flex: 1; min-width: 0; font: 500 19px var(--font-body); color: var(--text-bright); overflow-wrap: anywhere; }
+.shop-mode-row.is-in { opacity: 0.5; }
+.shop-mode-row.is-in .shop-mode-name { text-decoration: line-through; }
+.shop-mode-qty { flex: none; font: 700 18px var(--font-body); color: var(--accent-ink); }
+.shop-mode-new { background: var(--info-soft); color: var(--info); }
