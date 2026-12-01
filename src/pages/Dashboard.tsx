@@ -5,6 +5,8 @@ import { ShoppingCart, ChefHat, CalendarDays, BellRing, Check, Clock, Sparkles, 
 import { useDoneLast } from "../lib/doneLast";
 import { bgWrite } from "../lib/optimistic";
 import TodaySummary from "../components/TodaySummary";
+import MemberAvatar, { MemberStack } from "../components/MemberAvatar";
+import { memberColor } from "../lib/members";
 import { supabase } from "../lib/supabase";
 import { useHome } from "../context/HomeContext";
 import { useAuth } from "../context/AuthContext";
@@ -120,6 +122,7 @@ export default function Dashboard() {
   const nameFor = (uid: string | null) => members.find((m) => m.user_id === uid)?.profile?.display_name ?? "";
 
   const nextTask = todayTasks.find((t) => !t.is_done);
+  const openCount = todayTasks.filter((t) => !t.is_done).length;
 
   const tile = (bg: string, fg: string): CSSProperties => ({ ["--cat-bg" as string]: bg, ["--cat-fg" as string]: fg });
   // One compact row, so today's tasks are on screen without scrolling.
@@ -132,13 +135,15 @@ export default function Dashboard() {
 
   return (
     <section className="tab-content" style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-      <div>
-        <p style={{ font: "400 13px var(--font-body)", textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--text-3)" }}>
-          יום {DAYS_HE[dow]}
-        </p>
-        <h1 style={{ font: "600 30px var(--font-display)", color: "var(--text-bright)", letterSpacing: "-0.022em", marginTop: 2 }}>
-          שלום, {meFirst} 👋
-        </h1>
+      <div className="home-hero">
+        <div className="home-hero-text">
+          <p className="home-hero-kicker">
+            יום {DAYS_HE[dow]} · {greeting()}
+          </p>
+          <h1 className="home-hero-title">שלום, {meFirst}</h1>
+          <p className="home-hero-sub">{todaySummaryLine(todayTasks.length, openCount)}</p>
+        </div>
+        {members.length > 1 && <MemberStack size={30} />}
       </div>
 
       {homeId && <TodaySummary homeId={homeId} ready={loaded} cleanLeft={cleanLeft} mealCount={mealCount} />}
@@ -212,7 +217,7 @@ export default function Dashboard() {
               const carried = carriedLabel(t.carried_from, t.scheduled_date);
               return (
                 <div className="task-item" key={t.id} data-flip={t.id} style={{ opacity: t.is_done ? 0.55 : 1 }}>
-                  <span style={{ width: 5, height: 34, borderRadius: 5, background: t.color ?? cat.color, flex: "none" }} />
+                  <span className="task-stripe" style={{ background: memberColor(members, t.assigned_to) ?? t.color ?? cat.color }} />
                   <button className={`nst-check ${t.is_done ? "on" : ""}`} onClick={() => toggle(t)}>
                     <Check size={14} />
                   </button>
@@ -236,9 +241,9 @@ export default function Dashboard() {
                         </span>
                       )}
                       <span className="nst-tag" style={{ color: cat.color, background: cat.color + "1f" }}>{cat.label}</span>
-                      {nameFor(t.assigned_to) && <span className="nst-meta-who" dir="auto" title={nameFor(t.assigned_to)}>{nameFor(t.assigned_to)}</span>}
                     </div>
                   </div>
+                  {nameFor(t.assigned_to) && <MemberAvatar userId={t.assigned_to} title={`באחריות ${nameFor(t.assigned_to)}`} />}
                 </div>
               );
             })}
@@ -262,4 +267,19 @@ export default function Dashboard() {
       )}
     </section>
   );
+}
+
+function greeting(d = new Date()) {
+  const h = d.getHours();
+  if (h >= 5 && h < 12) return "בוקר טוב";
+  if (h >= 12 && h < 17) return "צהריים טובים";
+  if (h >= 17 && h < 22) return "ערב טוב";
+  return "לילה טוב";
+}
+
+function todaySummaryLine(total: number, open: number) {
+  if (total === 0) return "אין משימות בלוז היום.";
+  if (open === 0) return "כל המשימות של היום בוצעו. כל הכבוד.";
+  if (open === 1) return "נשארה עוד משימה אחת להיום.";
+  return `נשארו עוד ${open} משימות להיום, מתוך ${total}.`;
 }
