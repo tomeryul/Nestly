@@ -1,6 +1,7 @@
-export type ThemeKey = "garden" | "garden-night" | "warm-dark" | "warm-light" | "cool-dark" | "midnight";
+export type ThemeKey = "hearth" | "garden" | "garden-night" | "warm-dark" | "warm-light" | "cool-dark" | "midnight";
 
 export const THEMES: { key: ThemeKey; name: string; swatches: [string, string, string]; bg: string }[] = [
+  { key: "hearth", name: "בית חם", swatches: ["#f8f2ea", "#b85c36", "#f6e0d3"], bg: "#f8f2ea" },
   { key: "garden", name: "גן", swatches: ["#f5f1e6", "#5a8a5e", "#d8e9d3"], bg: "#f5f1e6" },
   { key: "garden-night", name: "לילה", swatches: ["#1f1c19", "#8fbf86", "#2a3826"], bg: "#161412" },
   { key: "warm-dark", name: "ורד", swatches: ["#f7f4f5", "#c98a9b", "#f4e3e9"], bg: "#f7f4f5" },
@@ -17,14 +18,14 @@ const systemDark = () => typeof window !== "undefined" && window.matchMedia("(pr
 export function getTheme(): ThemeKey {
   const t = localStorage.getItem(KEY) as ThemeKey | null;
   if (t && THEMES.some((x) => x.key === t)) return t;
-  return systemDark() ? "garden-night" : "garden";
+  return systemDark() ? "garden-night" : "hearth";
 }
 
 const EVENT = "nestly:theme";
 
 export function applyTheme(t: ThemeKey) {
   document.documentElement.dataset.theme = t;
-  const bg = THEMES.find((x) => x.key === t)?.bg ?? "#f5f1e6";
+  const bg = THEMES.find((x) => x.key === t)?.bg ?? "#f8f2ea";
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bg);
   // The theme can change without any navigation (system appearance, Settings),
   // so anything that displays it listens rather than re-reading on route change.
@@ -76,7 +77,7 @@ export function toggleNight(): ThemeKey {
   const current = getTheme();
   if (isNight(current)) {
     const back = localStorage.getItem(LIGHT_KEY) as ThemeKey | null;
-    setTheme(back && back !== NIGHT && THEMES.some((x) => x.key === back) ? back : "garden");
+    setTheme(back && back !== NIGHT && THEMES.some((x) => x.key === back) ? back : "hearth");
   } else {
     localStorage.setItem(LIGHT_KEY, current);
     setTheme(NIGHT);

@@ -11,6 +11,8 @@ import BarcodeScanner from "../components/BarcodeScanner";
 import { toast } from "sonner";
 import { supabase } from "../lib/supabase";
 import { useHome } from "../context/HomeContext";
+import MemberAvatar from "../components/MemberAvatar";
+import { memberName } from "../lib/members";
 import { useAuth } from "../context/AuthContext";
 import { readCache, useOnResume, writeCache } from "../lib/cache";
 import { Modal, EmptyState, FullPageSpinner } from "../components/ui";
@@ -487,6 +489,7 @@ export default function Shopping() {
               item.category || "ללא קטגוריה"
             )}
           </span>
+          {members.length > 1 && item.created_by && <MemberAvatar userId={item.created_by} size={20} title={`נוסף ע״י ${memberName(members, item.created_by)}`} />}
           {item.is_ordered && !item.is_checked && (
             <span className="nst-tag" style={{ background: "var(--info-soft)", color: "var(--info)" }}>
               <ShoppingCart /> הוזמן
