@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { Plus, Check, X, User, Globe, GripVertical, Pencil, CalendarClock, CalendarDays, Clock, History, ListTodo, ArrowLeftRight, Trash2 } from "lucide-react";
 import ActionSheet, { type SheetAction } from "../components/ActionSheet";
 import { useLongPress } from "../lib/longPress";
-import { useSwipeDelete } from "../lib/swipeDelete";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useDoneLast } from "../lib/doneLast";
@@ -608,7 +607,6 @@ function Section({
     setEditingId(null);
   };
   const longPress = useLongPress();
-  const swipe = useSwipeDelete();
   const [menuFor, setMenuFor] = useState<PTask | null>(null);
   // Only whoever may delete a task may move it off the list: the same rule.
   const actionsFor = (t: PTask): SheetAction[] => [
@@ -641,12 +639,12 @@ function Section({
       {tasks.length === 0 ? (
         scheduled.length === 0 && <EmptyState title="אין משימות עדיין" />
       ) : (
-        <div ref={listRef} className="swipe-list" style={{ display: "flex", flexDirection: "column", gap: 9 }}>
+        <div ref={listRef} style={{ display: "flex", flexDirection: "column", gap: 9 }}>
           {dr.order.map((id) => {
             const t = byId.get(id);
             if (!t) return null;
             return (
-              <div key={t.id} data-flip={t.id} ref={dr.setItemRef(t.id)} className={editingId === t.id ? undefined : `lp${canDelete ? " swipe-row" : ""}`} style={{ display: "flex", alignItems: "center", gap: 8, opacity: t.is_done ? 0.55 : 1, ...dr.itemStyle(t.id) }} {...(editingId === t.id ? {} : canDelete ? swipe(() => onRemove(t.id), longPress(() => setMenuFor(t))) : longPress(() => setMenuFor(t)))}>
+              <div key={t.id} data-flip={t.id} ref={dr.setItemRef(t.id)} className={editingId === t.id ? undefined : "lp"} style={{ display: "flex", alignItems: "center", gap: 8, opacity: t.is_done ? 0.55 : 1, ...dr.itemStyle(t.id) }} {...(editingId === t.id ? {} : longPress(() => setMenuFor(t)))}>
                 {editingId === t.id ? (
                   <>
                     <input
@@ -704,13 +702,11 @@ function Section({
                         <CalendarClock size={16} />
                       </button>
                     )}
-                    {/* Editing is a tap on the title; deleting is a swipe or the long-press
-                        menu. A computer keeps both buttons. */}
-                    <button className="nst-del nst-del-desk" onClick={() => startEdit(t)} title="עריכה" aria-label="עריכה">
+                    <button className="nst-del" onClick={() => startEdit(t)} title="עריכה">
                       <Pencil size={14} />
                     </button>
                     {canDelete && (
-                      <button className="nst-del nst-del-desk" onClick={() => onRemove(t.id)} aria-label="מחיקה">
+                      <button className="nst-del" onClick={() => onRemove(t.id)}>
                         <X size={16} />
                       </button>
                     )}

@@ -3,7 +3,6 @@ import { Plus, Minus, Repeat, ChefHat, Check, ListPlus, X, Eraser, ShoppingBaske
 import ActionSheet, { type SheetAction } from "../components/ActionSheet";
 import ShopMode from "../components/ShopMode";
 import { useLongPress } from "../lib/longPress";
-import { useSwipeDelete } from "../lib/swipeDelete";
 import { isPantry, matchScanned, pantryOf, putOnList, shoppingOf, usedUp } from "../lib/pantry";
 import { AiButton, PickRow } from "../components/AiParts";
 import ListUpdate from "../components/ListUpdate";
@@ -55,7 +54,6 @@ export default function Shopping() {
   const [menuFor, setMenuFor] = useState<Item | null>(null);
   const [renaming, setRenaming] = useState<Item | null>(null);
   const longPress = useLongPress();
-  const swipe = useSwipeDelete();
   const [showNewList, setShowNewList] = useState(false);
   const [grouped, setGrouped] = useState(() => localStorage.getItem("nestly.shopGrouped") === "1");
   const [customCats, setCustomCats] = useState<string[]>(() => readCache<string[]>(homeId && `cats.${homeId}`) ?? []);
@@ -452,7 +450,7 @@ export default function Shopping() {
   })();
 
   const renderRow = (item: Item) => (
-    <div className="nst-row shop-row lp swipe-row" key={item.id} data-flip={item.id} style={{ opacity: item.is_checked ? 0.55 : 1 }} {...swipe(() => remove(item.id), longPress(() => setMenuFor(item)))}>
+    <div className="nst-row shop-row lp" key={item.id} data-flip={item.id} style={{ opacity: item.is_checked ? 0.55 : 1 }} {...longPress(() => setMenuFor(item))}>
       <button className={`nst-check ${item.is_checked ? "on" : ""}`} onClick={() => toggle(item)}>
         <Check size={14} />
       </button>
@@ -514,9 +512,7 @@ export default function Shopping() {
             <Plus />
           </button>
         </div>
-        {/* On a phone a row is deleted by swiping it (or from its long-press menu);
-            a computer keeps the trash button. */}
-        <button className="nst-del nst-del-desk" onClick={() => remove(item.id)} aria-label="מחיקה">
+        <button className="nst-del" onClick={() => remove(item.id)}>
           <Trash2 />
         </button>
       </div>
@@ -541,8 +537,7 @@ export default function Shopping() {
     <section className="tab-content" style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
         <h1 className="page-title">קניות</h1>
-        {/* One strip that scrolls sideways, instead of buttons wrapping into rows. */}
-        <div className="toolbar-strip">
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
           {!inPantry && (
             <button className="btn btn-sm btn-primary" onClick={() => setShopMode(true)} disabled={!items.length} title="מצב סופר: המסך דולק, לפי סדר המחלקות">
               <Store size={15} /> בסופר
@@ -586,25 +581,8 @@ export default function Shopping() {
             onBlur={() => setTimeout(() => setFocused(false), 150)}
             onKeyDown={(e) => e.key === "Enter" && addItem()}
           />
-          {/* One row: the amount only matters once something is typed, and then
-              the scanner doesn't — so they share a slot. */}
-          {typed.trim() ? (
-            <div className="nst-stepper" style={{ flex: "none" }}>
-              <button onMouseDown={(e) => e.preventDefault()} onClick={() => setQty((q) => Math.max(1, q - 1))} aria-label="פחות">
-                <Minus />
-              </button>
-              <span className="val">{qty}</span>
-              <button onMouseDown={(e) => e.preventDefault()} onClick={() => setQty((q) => q + 1)} aria-label="עוד">
-                <Plus />
-              </button>
-            </div>
-          ) : (
-            <button className="btn" style={{ padding: "0 14px", flex: "none" }} onClick={() => setScanning(true)} aria-label="סריקת ברקוד" title="סריקת ברקוד">
-              <ScanBarcode size={20} />
-            </button>
-          )}
-          <button className="btn btn-primary" style={{ padding: "0 14px", flex: "none" }} onMouseDown={(e) => e.preventDefault()} onClick={() => addItem()} disabled={!typed.trim()} aria-label="הוספה" title="הוספה">
-            <Plus size={20} />
+          <button className="btn" style={{ padding: "0 14px", flex: "none" }} onClick={() => setScanning(true)} aria-label="סריקת ברקוד" title="סריקת ברקוד">
+            <ScanBarcode size={20} />
           </button>
         </div>
         {focused && suggestions.length > 0 && (
@@ -646,6 +624,20 @@ export default function Shopping() {
             })}
           </div>
         )}
+        <div style={{ display: "flex", gap: 8 }}>
+          <div className="nst-stepper">
+            <button onClick={() => setQty((q) => Math.max(1, q - 1))}>
+              <Minus />
+            </button>
+            <span className="val">{qty}</span>
+            <button onClick={() => setQty((q) => q + 1)}>
+              <Plus />
+            </button>
+          </div>
+          <button className="btn btn-primary" style={{ flex: 1 }} onClick={() => addItem()} disabled={!typed.trim()}>
+            <Plus size={18} /> הוספה
+          </button>
+        </div>
       </div>
 
       <div className="shop-tools">

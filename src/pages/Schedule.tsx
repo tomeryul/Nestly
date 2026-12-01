@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { Plus, Trash2, ChevronRight, ChevronLeft, Check, Clock, Repeat, X, CalendarDays, ListChecks, Pencil, GripVertical, Library, History, ListTodo, TriangleAlert, UtensilsCrossed, CalendarArrowDown, CalendarRange, UserRound, Copy } from "lucide-react";
 import ActionSheet, { type SheetAction } from "../components/ActionSheet";
 import { useLongPress } from "../lib/longPress";
-import { useSwipeDelete } from "../lib/swipeDelete";
 import { toast } from "sonner";
 import { AiButton, PickRow, usePicks } from "../components/AiParts";
 import { aiErrorText, callAi } from "../lib/ai";
@@ -46,7 +45,6 @@ export default function Schedule() {
   // The task whose quick actions are open (long press).
   const [menuFor, setMenuFor] = useState<Task | null>(null);
   const longPress = useLongPress();
-  const swipe = useSwipeDelete();
   const [templates, setTemplates] = useState<Tables<"task_templates">[]>([]);
 
   const days = weekDates(weekStart);
@@ -296,7 +294,7 @@ export default function Schedule() {
             const who = nameFor(t.assigned_to);
             const carried = carriedLabel(t.carried_from, t.scheduled_date);
             return (
-              <div className="task-item lp swipe-row" key={t.id} data-flip={t.id} ref={dr.setItemRef(t.id)} style={{ opacity: t.is_done ? 0.55 : 1, ...dr.itemStyle(t.id) }} {...swipe(() => remove(t.id), longPress(() => setMenuFor(t)))}>
+              <div className="task-item lp" key={t.id} data-flip={t.id} ref={dr.setItemRef(t.id)} style={{ opacity: t.is_done ? 0.55 : 1, ...dr.itemStyle(t.id) }} {...longPress(() => setMenuFor(t))}>
                 {dayTasks.length > 1 && (
                   <span className="nst-grip" {...dr.handleProps(t.id)} title="גרירה לסידור">
                     <GripVertical size={17} />
@@ -339,7 +337,7 @@ export default function Schedule() {
                     {who && <span className="nst-meta-who" dir="auto" title={who}>{who}</span>}
                   </div>
                 </button>
-                <button className="nst-del nst-del-desk" onClick={() => remove(t.id)} aria-label="מחיקה">
+                <button className="nst-del" onClick={() => remove(t.id)}>
                   <Trash2 />
                 </button>
               </div>
