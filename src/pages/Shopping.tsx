@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Plus, Minus, Repeat, ChefHat, Check, ListPlus, X, Eraser, ShoppingBasket, Trash2, ListFilter, Tag, ShoppingCart, Sparkles, Search, ExternalLink, ScanBarcode, Copy, Store, PackageOpen, Archive, ArrowLeftRight, Pencil, PackagePlus } from "lucide-react";
+import { Plus, Minus, Repeat, ChefHat, Check, ListPlus, X, Eraser, ShoppingBasket, Trash2, ListFilter, Tag, ShoppingCart, Sparkles, Search, ExternalLink, ScanBarcode, Copy, Store, PackageOpen, Archive, ArrowLeftRight, Pencil, PackagePlus, Printer } from "lucide-react";
 import ActionSheet, { type SheetAction } from "../components/ActionSheet";
 import ShopMode from "../components/ShopMode";
 import { useLongPress } from "../lib/longPress";
@@ -22,6 +22,7 @@ import { aiCategory, knownCategory } from "../lib/categorize";
 import { fetchStores, getStoreId, getStoreName, priceMany, setStoreId, setStoreName, type PriceItem, type PriceStore } from "../lib/prices";
 import type { Tables } from "../types/database";
 import { Sticker } from "../components/Stickers";
+import { exportChecklistPdf } from "../lib/checklistPdf";
 import { Carrot, Milk, Fish, Croissant, Wheat, Snowflake, SprayCan, Bath, type LucideIcon } from "lucide-react";
 import type { Tone } from "../lib/nav";
 
@@ -75,6 +76,7 @@ export default function Shopping() {
   // A product scanned on the pantry: used up, or one more at home?
   const [pantryScan, setPantryScan] = useState<string | null>(null);
   const [shopMode, setShopMode] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [menuFor, setMenuFor] = useState<Item | null>(null);
   const [renaming, setRenaming] = useState<Item | null>(null);
   const longPress = useLongPress();
@@ -473,6 +475,37 @@ export default function Shopping() {
     });
   })();
 
+  // A printable sheet like the cleaning one: what is still to buy on this list,
+  // by department in the supermarket's order, with a box to tick by hand.
+  const exportSheet = async () => {
+    if (!current) return;
+    const toBuy = items.filter((i) => !i.is_checked);
+    const map = new Map<string, string[]>();
+    for (const it of [...toBuy].sort(byName)) {
+      const key = it.category || "אחר";
+      if (!map.has(key)) map.set(key, []);
+      map.get(key)!.push(it.quantity > 1 ? `${it.name} ×${it.quantity}` : it.name);
+    }
+    const order = [...allCategories, "אחר"];
+    const rank = (c: string) => (order.indexOf(c) === -1 ? 999 : order.indexOf(c));
+    const sections = [...map.entries()].sort((a, b) => rank(a[0]) - rank(b[0])).map(([title, list]) => ({ title, items: list }));
+    const date = new Date().toLocaleDateString("he-IL", { day: "numeric", month: "long", year: "numeric" });
+    setExporting(true);
+    try {
+      await exportChecklistPdf({
+        title: inPantry ? current.name : "רשימת קניות",
+        subtitle: inPantry ? date : `${current.name} · ${date}`,
+        sections,
+        filename: `רשימת-קניות-${current.name.replace(/\s+/g, "-")}.pdf`,
+      });
+    } catch (e) {
+      console.error(e);
+      toast.error("לא הצלחנו להכין את ה-PDF", { description: "נסו שוב בעוד רגע." });
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const renderRow = (item: Item) => (
     <div className="nst-row shop-row lp" key={item.id} data-flip={item.id} style={{ opacity: item.is_checked ? 0.55 : 1 }} {...longPress(() => setMenuFor(item))}>
       <button className={`nst-check ${item.is_checked ? "on" : ""}`} onClick={() => toggle(item)}>
@@ -560,8 +593,13 @@ export default function Shopping() {
   return (
     <section className="tab-content" style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
       <div className="page-head">
-        <h1 className="page-title">קניות</h1>
-        <Sticker name="cart" size={44} />
+        <span className="page-title-group">
+          <h1 className="page-title">קניות</h1>
+          <Sticker name="cart" size={44} />
+        </span>
+        <button className="btn btn-sm" onClick={exportSheet} disabled={exporting || !items.some((i) => !i.is_checked)} title="הורדת דף PDF להדפסה">
+          <Printer size={15} /> {exporting ? "מכין…" : "הורדת PDF"}
+        </button>
       </div>
       <div className="shop-actions">
         {!inPantry && (
