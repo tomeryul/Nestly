@@ -421,10 +421,13 @@ function TaskDetailModal({ task, onEdit, onClose }: { task: Task; onEdit: (t: Ta
     load();
   }, [load]);
 
+  // Past the highest position rather than the count: after a delete the count
+  // falls behind, and a new row would land among the existing ones.
+  const nextPosition = subs.reduce((m, s) => Math.max(m, s.position + 1), 0);
   const add = () => {
     if (!title.trim()) return;
     const id = newId();
-    const row: Tables<"task_subtasks"> = { id, task_id: task.id, home_id: task.home_id, title: title.trim(), is_done: false, position: subs.length, created_at: new Date().toISOString() };
+    const row: Tables<"task_subtasks"> = { id, task_id: task.id, home_id: task.home_id, title: title.trim(), is_done: false, position: nextPosition, created_at: new Date().toISOString() };
     setSubs((prev) => [...prev, row]);
     setTitle("");
     bgWrite(supabase.from("task_subtasks").insert({ id, task_id: task.id, home_id: task.home_id, title: row.title, position: row.position }), load);
@@ -438,6 +441,18 @@ function TaskDetailModal({ task, onEdit, onClose }: { task: Task; onEdit: (t: Ta
     setSubs((prev) => prev.filter((x) => x.id !== id));
     bgWrite(supabase.from("task_subtasks").delete().eq("id", id), load);
   };
+  const reorder = (ids: string[]) => {
+    const at = new Map(ids.map((id, i) => [id, i]));
+    const moved = subs.filter((s) => at.has(s.id) && at.get(s.id) !== s.position);
+    setSubs((prev) => prev.map((s) => ({ ...s, position: at.get(s.id) ?? s.position })).sort((a, b) => a.position - b.position));
+    bgWrite(
+      Promise.all(moved.map((s) => supabase.from("task_subtasks").update({ position: at.get(s.id)! }).eq("id", s.id))).then((rs) => ({ error: rs.find((r) => r.error)?.error })),
+      load,
+    );
+  };
+  const shown = useMemo(() => doneLast.sort(subs, (s) => s.id, (s) => s.is_done), [subs, doneLast.sort]);
+  const dr = useDragReorder(shown, reorder);
+  const byId = useMemo(() => new Map(subs.map((s) => [s.id, s])), [subs]);
 
   // AI: break the task into steps. Proposed steps are picked, then added to the
   // checklist after what's already there.
@@ -465,7 +480,7 @@ function TaskDetailModal({ task, onEdit, onClose }: { task: Task; onEdit: (t: Ta
   const addSteps = async () => {
     if (!keptSteps.length) return;
     setStepsBusy(true);
-    const rows = keptSteps.map((title, i) => ({ id: newId(), task_id: task.id, home_id: task.home_id, title, is_done: false, position: subs.length + i, created_at: new Date().toISOString() }));
+    const rows = keptSteps.map((title, i) => ({ id: newId(), task_id: task.id, home_id: task.home_id, title, is_done: false, position: nextPosition + i, created_at: new Date().toISOString() }));
     setSubs((prev) => [...prev, ...rows]);
     const { error } = await supabase.from("task_subtasks").insert(rows.map(({ created_at: _c, is_done: _d, ...r }) => r));
     setStepsBusy(false);
@@ -529,17 +544,26 @@ function TaskDetailModal({ task, onEdit, onClose }: { task: Task; onEdit: (t: Ta
         <p style={{ textAlign: "center", color: "var(--text-muted)", fontSize: 13, padding: "0.5rem 0" }}>אין תת‑משימות עדיין</p>
       ) : (
         <div className="nst-group" ref={listRef}>
-          {doneLast.sort(subs, (s) => s.id, (s) => s.is_done).map((s) => (
-            <div className="nst-row" key={s.id} data-flip={s.id} style={{ opacity: s.is_done ? 0.55 : 1 }}>
-              <button className={`nst-check ${s.is_done ? "on" : ""}`} onClick={() => toggle(s)}>
-                <Check size={14} />
-              </button>
-              <span style={{ flex: 1, font: "400 17px var(--font-body)", color: "var(--text-bright)", textDecoration: s.is_done ? "line-through" : "none" }}>{s.title}</span>
-              <button className="nst-del" onClick={() => remove(s.id)}>
-                <X size={16} />
-              </button>
-            </div>
-          ))}
+          {dr.order.map((id) => {
+            const s = byId.get(id);
+            if (!s) return null;
+            return (
+              <div className="nst-row" key={s.id} data-flip={s.id} ref={dr.setItemRef(s.id)} style={{ opacity: s.is_done ? 0.55 : 1, ...dr.itemStyle(s.id) }}>
+                {subs.length > 1 && (
+                  <span className="nst-grip" {...dr.handleProps(s.id)} title="גרירה לסידור">
+                    <GripVertical size={17} />
+                  </span>
+                )}
+                <button className={`nst-check ${s.is_done ? "on" : ""}`} onClick={() => toggle(s)}>
+                  <Check size={14} />
+                </button>
+                <span style={{ flex: 1, font: "400 17px var(--font-body)", color: "var(--text-bright)", textDecoration: s.is_done ? "line-through" : "none" }}>{s.title}</span>
+                <button className="nst-del" onClick={() => remove(s.id)}>
+                  <X size={16} />
+                </button>
+              </div>
+            );
+          })}
         </div>
       )}
     </Modal>

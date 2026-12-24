@@ -463,6 +463,7 @@ input[type="date"], input[type="time"] { -webkit-appearance: none; appearance: n
 .nst-group > * { --lead: var(--row-pad); }
 .nst-group > :has(> .nst-check:first-child) { --lead: calc(var(--row-pad) + var(--check) + var(--row-gap)); }
 .nst-group > :has(> span:first-child:empty + .nst-check) { --lead: calc(var(--row-pad) + var(--bar-w) + var(--check) + 2 * var(--row-gap)); }
+.nst-group > :has(> .nst-grip:first-child + .nst-check) { --lead: calc(var(--row-pad) + var(--grip-w) + var(--check) + 2 * var(--row-gap)); }
 .nst-group > :has(> .nst-grip:first-child + span:empty + .nst-check) { --lead: calc(var(--row-pad) + var(--grip-w) + var(--bar-w) + var(--check) + 3 * var(--row-gap)); }
 .nst-group > :has(> .nst-tile:first-child),
 .nst-group > :has(> button:first-child > .nst-tile:first-child) { --lead: calc(var(--row-pad) + var(--tile) + var(--row-gap)); }
