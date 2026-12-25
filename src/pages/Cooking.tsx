@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Plus, Trash2, ChevronRight, ChevronLeft, ShoppingCart, Check, X, CalendarPlus, ChefHat, UtensilsCrossed, Info, ArrowDownAZ, Clock, Repeat, TriangleAlert, Printer } from "lucide-react";
+import { Plus, Trash2, ChevronRight, ChevronLeft, ShoppingCart, Check, X, CalendarPlus, ChefHat, UtensilsCrossed, Info, ArrowDownAZ, Clock, Repeat, TriangleAlert, Printer, Pencil } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import { toast } from "sonner";
 import { AiButton, PickRow, usePicks } from "../components/AiParts";
@@ -273,9 +273,76 @@ function IngredientsModal({ dish, mealReady, onClose }: { dish: Dish; mealReady:
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>{spices.map(rowView)}</div>
             </>
           )}
+          <DishSteps dish={dish} />
         </>
       )}
     </Modal>
+  );
+}
+
+/** How to make the dish: free text kept in dishes.description, shown under the ingredients. */
+function DishSteps({ dish }: { dish: Dish }) {
+  const [text, setText] = useState(dish.description ?? "");
+  const [draft, setDraft] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const start = () => {
+    setDraft(text);
+    setEditing(true);
+  };
+  const save = async () => {
+    const next = draft.trim();
+    setBusy(true);
+    const { error } = await supabase.from("dishes").update({ description: next || null }).eq("id", dish.id);
+    setBusy(false);
+    if (error) {
+      console.error("[nestly] dish steps failed", error);
+      toast.error("לא הצלחנו לשמור את ההוראות");
+      return;
+    }
+    setText(next);
+    setEditing(false);
+  };
+
+  return (
+    <div className="dish-steps">
+      <div className="dish-steps-head">
+        <span className="dish-steps-title">הוראות הכנה</span>
+        {!editing && text && (
+          <button className="btn btn-sm" onClick={start}>
+            <Pencil size={14} /> עריכה
+          </button>
+        )}
+      </div>
+      {editing ? (
+        <>
+          <textarea
+            rows={8}
+            maxLength={8000}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            disabled={busy}
+            placeholder={`איך מכינים ${dish.name}? שלב בכל שורה`}
+            style={{ resize: "vertical", font: "400 16px/1.45 var(--font-body)" }}
+          />
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button className="btn btn-primary btn-sm" onClick={save} disabled={busy}>
+              {busy ? "שומר…" : "שמירה"}
+            </button>
+            <button className="btn btn-sm" onClick={() => setEditing(false)} disabled={busy}>
+              ביטול
+            </button>
+          </div>
+        </>
+      ) : text ? (
+        <p className="dish-steps-text">{text}</p>
+      ) : (
+        <button className="btn btn-block" style={{ padding: 11 }} onClick={start}>
+          <Plus size={16} /> הוספת הוראות הכנה
+        </button>
+      )}
+    </div>
   );
 }
 
