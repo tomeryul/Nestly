@@ -234,6 +234,12 @@ export type Database = {
         }
         Relationships: []
       }
+      cleaning_plans: {
+        Row: { cleaning_task_id: string; created_at: string; home_id: string; id: string; period_key: string; planned_date: string | null; user_id: string | null }
+        Insert: { cleaning_task_id: string; created_at?: string; home_id: string; id?: string; period_key: string; planned_date?: string | null; user_id?: string | null }
+        Update: { cleaning_task_id?: string; created_at?: string; home_id?: string; id?: string; period_key?: string; planned_date?: string | null; user_id?: string | null }
+        Relationships: []
+      }
       cleaning_completions: {
         Row: {
           cleaning_task_id: string

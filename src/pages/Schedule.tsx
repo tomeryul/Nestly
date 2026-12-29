@@ -19,6 +19,8 @@ import { bgWrite, newId } from "../lib/optimistic";
 import { useDragReorder } from "../lib/dragReorder";
 import type { Tables } from "../types/database";
 import { Sticker } from "../components/Stickers";
+import { usePlannedCleaning } from "../lib/cleaningDay";
+import PlannedCleaningRow from "../components/PlannedCleaningRow";
 
 // The week's meals, shown on their day (display only: a dinner isn't a task to
 // tick off, carry over or be reminded about).
@@ -29,6 +31,7 @@ type RecurringTask = Tables<"recurring_tasks">;
 
 export default function Schedule() {
   const { homeId, members } = useHome();
+  const { user } = useAuth();
   // Other screens can open the schedule on a given day (navigate state { date }).
   const opened = (useLocation().state as { date?: string } | null)?.date;
   const [weekStart, setWeekStart] = useState(() => startOfWeek(opened ? parseISODate(opened) : new Date()));
@@ -52,6 +55,9 @@ export default function Schedule() {
   const weekFrom = toISODate(weekStart);
   const weekTo = toISODate(addDays(weekStart, 6));
   const selectedIso = toISODate(selected);
+  // Cleaning tasks planned for a day of this week show under that day's tasks.
+  const cleaning = usePlannedCleaning(homeId, weekFrom, weekTo, user?.id ?? null);
+  const dayCleaning = cleaning.items.filter((c) => c.date === selectedIso);
 
   const load = useCallback(async () => {
     if (!homeId) return;
@@ -114,7 +120,7 @@ export default function Schedule() {
         .sort((a, b) => a.position - b.position || (a.start_time ?? "99").localeCompare(b.start_time ?? "99")),
     [tasks, selectedIso]
   );
-  const countFor = (iso: string) => tasks.filter((t) => t.scheduled_date === iso).length;
+  const countFor = (iso: string) => tasks.filter((t) => t.scheduled_date === iso).length + cleaning.items.filter((c) => c.date === iso).length;
   // The selected day's meals, grouped by meal in the order of the day.
   const dayMeals = useMemo(() => {
     const onDay = meals.filter((m) => !m.all_week && m.day_of_week === selected.getDay());
@@ -282,14 +288,14 @@ export default function Schedule() {
         </div>
       )}
 
-      {dayTasks.length === 0 ? (
+      {dayTasks.length === 0 && dayCleaning.length === 0 ? (
         <EmptyState
           icon={<CalendarDays size={42} />}
           title="אין משימות ליום זה"
           // The nightly cleanup (supabase 0041) deletes a day's tasks 30 days after it.
           hint={selectedIso < toISODate(addDays(new Date(), -30)) ? "משימות בלוז נמחקות אוטומטית 30 יום אחרי היום שלהן." : undefined}
         />
-      ) : (
+      ) : dayTasks.length > 0 && (
         <div className="nst-group" ref={listRef}>
           {dr.order.map((id) => {
             const t = byId.get(id);
@@ -347,6 +353,17 @@ export default function Schedule() {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {dayCleaning.length > 0 && (
+        <div>
+          <div className="nst-group-header">ניקיון</div>
+          <div className="nst-group">
+            {dayCleaning.map((c) => (
+              <PlannedCleaningRow key={`${c.taskId}:${c.periodKey}`} item={c} onToggle={() => cleaning.toggle(c)} />
+            ))}
+          </div>
         </div>
       )}
 

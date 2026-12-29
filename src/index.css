@@ -481,6 +481,9 @@ input[type="date"], input[type="time"] { -webkit-appearance: none; appearance: n
 .nst-card .nst-group, .nst-modal .nst-group { background: transparent; margin-inline: -14px; }
 .nst-card .nst-group::after, .nst-modal .nst-group::after { display: none; }
 .nst-group-header { margin: 0 16px 6px; font: 400 var(--t-footnote) var(--font-body); color: var(--text-3); display: flex; align-items: center; gap: 6px; }
+/* Who took a cleaning task and its day, under its title; opens the plan sheet. */
+.clean-plan { border: none; background: transparent; padding: 3px 0 5px; max-width: 100%; cursor: pointer; }
+.nst-del.clean-take { color: var(--accent-ink); }
 /* Rows inside a room card (cleaning) get the same hairlines. */
 .nst-line { background: var(--surface); }  /* opaque, so a row lifted for dragging hides what it passes over */
 .nst-line + .nst-line { position: relative; }
