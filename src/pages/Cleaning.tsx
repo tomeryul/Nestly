@@ -1,28 +1,29 @@
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { toast } from "sonner";
-import { Plus, Trash2, Check, Sparkles, DoorOpen, X, GripVertical, ChevronDown, Printer, Pencil } from "lucide-react";
+import { Plus, Trash2, Check, Sparkles, DoorOpen, X, GripVertical, ChevronDown, Printer, Pencil, Hand, CalendarDays } from "lucide-react";
 import { useDoneLast } from "../lib/doneLast";
 import { supabase } from "../lib/supabase";
 import { useOnResume, useSeedFromCache, writeCache } from "../lib/cache";
 import { useHome } from "../context/HomeContext";
 import { useAuth } from "../context/AuthContext";
 import { Collapse, EmptyState, FullPageSpinner, SegLens } from "../components/ui";
-import { startOfWeek, toISODate, addDays, formatDayMonth } from "../lib/dates";
+import { startOfWeek, addDays, dayLabel, formatDayMonth } from "../lib/dates";
 import { useDragReorder } from "../lib/dragReorder";
 import { reinsert, removeWithUndo } from "../lib/undo";
 import { bgWrite, newId } from "../lib/optimistic";
 import { exportChecklistPdf } from "../lib/checklistPdf";
 import type { Tables } from "../types/database";
 import { Sticker } from "../components/Stickers";
+import { periodKeyFor } from "../lib/cleaningDay";
+import CleaningPlanSheet, { type CleaningPlan } from "../components/CleaningPlanSheet";
+import PersonTag from "../components/PersonTag";
 
 type CleaningTask = Tables<"cleaning_tasks">;
 type Room = Tables<"cleaning_rooms">;
 const ROOM_SUGGESTIONS = ["מטבח", "סלון", "חדר שינה", "חדר שינה הורים", "חדר ילדים", "שירותים", "שירותים הורים", "מקלחת", "מרפסת", "כניסה"];
 
-export function periodKeyFor(freq: "weekly" | "monthly", d = new Date()) {
-  if (freq === "weekly") return toISODate(startOfWeek(d));
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-}
+type Plans = Record<string, CleaningPlan>;
+const NO_PLAN: CleaningPlan = { user_id: null, planned_date: null };
 
 export default function Cleaning() {
   const { homeId } = useHome();
@@ -31,6 +32,10 @@ export default function Cleaning() {
   const [rooms, setRooms] = useState<Room[]>([]);
   const [tasks, setTasks] = useState<CleaningTask[]>([]);
   const [doneIds, setDoneIds] = useState<Set<string>>(new Set());
+  // Who took each task this period, and for which day.
+  const [plans, setPlans] = useState<Plans>({});
+  const planEdits = useRef(0);
+  const [planFor, setPlanFor] = useState<CleaningTask | null>(null);
   const [loading, setLoading] = useState(true);
   const [newRoom, setNewRoom] = useState("");
   const [exporting, setExporting] = useState(false);
@@ -39,6 +44,7 @@ export default function Cleaning() {
 
   const load = useCallback(async () => {
     if (!homeId) return;
+    const editsBefore = planEdits.current;
     const [r, t] = await Promise.all([
       supabase.from("cleaning_rooms").select("*").eq("home_id", homeId).eq("frequency", tab).order("position").order("created_at"),
       supabase.from("cleaning_tasks").select("*").eq("home_id", homeId).eq("frequency", tab).order("position").order("created_at"),
@@ -47,18 +53,26 @@ export default function Cleaning() {
     const list = t.data ?? [];
     setTasks(list);
     let done: string[] = [];
+    const planned: Plans = {};
     if (list.length) {
-      const { data: comps } = await supabase.from("cleaning_completions").select("cleaning_task_id").eq("period_key", periodKey).in("cleaning_task_id", list.map((x) => x.id));
+      const [{ data: comps }, { data: planRows }] = await Promise.all([
+        supabase.from("cleaning_completions").select("cleaning_task_id").eq("period_key", periodKey).in("cleaning_task_id", list.map((x) => x.id)),
+        supabase.from("cleaning_plans").select("cleaning_task_id, user_id, planned_date").eq("home_id", homeId).eq("period_key", periodKey),
+      ]);
       done = (comps ?? []).map((c) => c.cleaning_task_id);
+      (planRows ?? []).forEach((p) => (planned[p.cleaning_task_id] = { user_id: p.user_id, planned_date: p.planned_date }));
     }
     setDoneIds(new Set(done));
+    // A choice made while this was loading is newer than what came back.
+    if (planEdits.current === editsBefore) setPlans(planned);
     setLoading(false);
-    writeCache(`clean.${homeId}.${tab}.${periodKey}`, { rooms: r.data ?? [], tasks: list, done });
+    writeCache(`clean.${homeId}.${tab}.${periodKey}`, { rooms: r.data ?? [], tasks: list, done, plans: planned });
   }, [homeId, tab, periodKey]);
-  useSeedFromCache<{ rooms: Room[]; tasks: CleaningTask[]; done: string[] }>(homeId && `clean.${homeId}.${tab}.${periodKey}`, (c) => {
+  useSeedFromCache<{ rooms: Room[]; tasks: CleaningTask[]; done: string[]; plans?: Plans }>(homeId && `clean.${homeId}.${tab}.${periodKey}`, (c) => {
     setRooms(c.rooms);
     setTasks(c.tasks);
     setDoneIds(new Set(c.done));
+    setPlans(c.plans ?? {});
     setLoading(false);
   });
 
@@ -130,19 +144,33 @@ export default function Cleaning() {
       bgWrite(supabase.from("cleaning_completions").insert({ cleaning_task_id: t.id, home_id: t.home_id, period_key: periodKey, done_by: user?.id ?? null }), load);
     }
   };
+  const changePlan = (t: CleaningTask, change: Partial<CleaningPlan>) => {
+    planEdits.current++;
+    setPlans((prev) => ({ ...prev, [t.id]: { ...(prev[t.id] ?? NO_PLAN), ...change } }));
+    // Only what changed is sent, so quick taps on the person and the day can't undo each other.
+    bgWrite(supabase.from("cleaning_plans").upsert({ cleaning_task_id: t.id, home_id: t.home_id, period_key: periodKey, ...change }, { onConflict: "cleaning_task_id,period_key" }), load);
+  };
+  const openPlan = (t: CleaningTask) => {
+    setPlanFor(t);
+    load(); // someone else may have taken it since this screen loaded
+  };
   const removeTask = (id: string) => {
     const at = tasks.findIndex((t) => t.id === id);
     const row = tasks[at];
     if (!row) return;
     const wasDone = doneIds.has(id);
     setTasks((prev) => prev.filter((t) => t.id !== id));
-    // The delete cascades over the task's ticks in every period; keep them.
+    // The delete cascades over the task's ticks and plans in every period; keep them.
     let ticks: Tables<"cleaning_completions">[] = [];
+    let kept: Tables<"cleaning_plans">[] = [];
     removeWithUndo({
       message: "המשימה נמחקה",
       description: row.title,
       remove: async () => {
-        ticks = (await supabase.from("cleaning_completions").select("*").eq("cleaning_task_id", id)).data ?? [];
+        [ticks, kept] = await Promise.all([
+          supabase.from("cleaning_completions").select("*").eq("cleaning_task_id", id).then((r) => r.data ?? []),
+          supabase.from("cleaning_plans").select("*").eq("cleaning_task_id", id).then((r) => r.data ?? []),
+        ]);
         return supabase.from("cleaning_tasks").delete().eq("id", id);
       },
       undoLocal: () => {
@@ -151,7 +179,12 @@ export default function Cleaning() {
       },
       restore: async () => {
         const r = await supabase.from("cleaning_tasks").insert(row);
-        return r.error || !ticks.length ? r : supabase.from("cleaning_completions").insert(ticks);
+        if (r.error) return r;
+        const back = await Promise.all([
+          ticks.length ? supabase.from("cleaning_completions").insert(ticks) : r,
+          kept.length ? supabase.from("cleaning_plans").insert(kept) : r,
+        ]);
+        return back.find((b) => b.error) ?? r;
       },
       reload: load,
     });
@@ -305,14 +338,17 @@ export default function Cleaning() {
               onRemoveRoom={() => removeRoom(room.id)}
               onRename={(name) => renameRoom(room.id, name)}
               onRenameTask={renameTask}
+              plans={plans}
+              onPlan={openPlan}
             />
             );
           })}
           {noRoomTasks.length > 0 && (
-            <RoomSection collapseKey={`${tab}:none`} name="ללא חדר" tasks={noRoomTasks} doneIds={doneIds} onAddTask={(title) => addTask(null, title)} onToggle={toggle} onRemoveTask={removeTask} onReorder={reorderTasks} onRenameTask={renameTask} />
+            <RoomSection collapseKey={`${tab}:none`} name="ללא חדר" tasks={noRoomTasks} doneIds={doneIds} onAddTask={(title) => addTask(null, title)} onToggle={toggle} onRemoveTask={removeTask} onReorder={reorderTasks} onRenameTask={renameTask} plans={plans} onPlan={openPlan} />
           )}
         </>
       )}
+      {planFor && <CleaningPlanSheet title={planFor.title} frequency={tab} plan={plans[planFor.id] ?? NO_PLAN} onChange={(c) => changePlan(planFor, c)} onClose={() => setPlanFor(null)} />}
     </section>
   );
 }
@@ -332,6 +368,8 @@ function RoomSection({
   onRemoveRoom,
   onRename,
   onRenameTask,
+  plans,
+  onPlan,
 }: {
   collapseKey: string;
   name: string;
@@ -347,7 +385,10 @@ function RoomSection({
   onRemoveRoom?: () => void;
   onRename?: (name: string) => void;
   onRenameTask?: (id: string, title: string) => void;
+  plans: Plans;
+  onPlan: (t: CleaningTask) => void;
 }) {
+  const { members } = useHome();
   const [title, setTitle] = useState("");
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(name);
@@ -463,6 +504,9 @@ function RoomSection({
         const t = byId.get(id);
         if (!t) return null;
         const isDone = doneIds.has(t.id);
+        const plan = plans[t.id] ?? NO_PLAN;
+        const taken = members.some((m) => m.user_id === plan.user_id);
+        const hasPlan = taken || !!plan.planned_date;
         return (
           <div key={t.id} className="nst-line" data-flip={t.id} ref={dr.setItemRef(t.id)} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 44, opacity: isDone ? 0.55 : 1, ...dr.itemStyle(t.id) }}>
             {editingTask === t.id ? (
@@ -507,16 +551,33 @@ function RoomSection({
                 >
                   <Check size={14} />
                 </button>
+                <div style={{ flex: 1, minWidth: 0 }}>
                 <span
                   onClick={() => {
                     if (!onRenameTask) return;
                     setTaskDraft(t.title);
                     setEditingTask(t.id);
                   }}
-                  style={{ flex: 1, font: "400 17px var(--font-body)", color: "var(--text-bright)", textDecoration: isDone ? "line-through" : "none", cursor: onRenameTask ? "pointer" : "default" }}
+                  style={{ display: "block", overflowWrap: "anywhere", font: "400 17px var(--font-body)", color: "var(--text-bright)", textDecoration: isDone ? "line-through" : "none", cursor: onRenameTask ? "pointer" : "default" }}
                 >
                   {t.title}
                 </span>
+                {hasPlan && (
+                  <button className="nst-meta clean-plan" onClick={() => onPlan(t)} title="מי עושה ובאיזה יום">
+                    <PersonTag members={members} userId={plan.user_id} />
+                    {plan.planned_date && (
+                      <span className="nst-tag">
+                        <CalendarDays /> {dayLabel(plan.planned_date)}
+                      </span>
+                    )}
+                  </button>
+                )}
+                </div>
+                {!hasPlan && !isDone && (
+                  <button className="nst-del clean-take" onClick={() => onPlan(t)} title="לקחת על עצמי או לקבוע יום" aria-label={`לקחת על עצמי או לקבוע יום: ${t.title}`}>
+                    <Hand />
+                  </button>
+                )}
                 {onRenameTask && (
                   <button
                     className="nst-del"

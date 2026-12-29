@@ -10,7 +10,8 @@ import { useHome } from "../context/HomeContext";
 import { useAuth } from "../context/AuthContext";
 import { AREAS, DAYS_HE, TASK_CATEGORIES, type AreaKey, type TaskCategory } from "../lib/constants";
 import { carriedLabel, formatTime, toISODate, startOfWeek } from "../lib/dates";
-import { periodKeyFor } from "./Cleaning";
+import { periodKeyFor, usePlannedCleaning } from "../lib/cleaningDay";
+import PlannedCleaningRow from "../components/PlannedCleaningRow";
 import { enablePush, pushEnabled, pushSupported } from "../lib/push";
 import { readCache, useOnResume, writeCache } from "../lib/cache";
 import type { Tables } from "../types/database";
@@ -65,6 +66,8 @@ export default function Dashboard() {
 
   const todayIso = toISODate(new Date());
   const weekIso = toISODate(startOfWeek(new Date()));
+  // Cleaning tasks planned for today sit among the day's tasks.
+  const cleaning = usePlannedCleaning(homeId, todayIso, todayIso, user?.id ?? null);
   const me = members.find((m) => m.user_id === user?.id);
   const meFirst = (me?.profile?.display_name ?? "").split(" ")[0];
 
@@ -131,8 +134,9 @@ export default function Dashboard() {
   const nameFor = (uid: string | null) => members.find((m) => m.user_id === uid)?.profile?.display_name ?? "";
 
   const nextTask = todayTasks.find((t) => !t.is_done);
-  const doneCount = todayTasks.filter((t) => t.is_done).length;
-  const leftCount = todayTasks.length - doneCount;
+  const dayCount = todayTasks.length + cleaning.items.length;
+  const doneCount = todayTasks.filter((t) => t.is_done).length + cleaning.items.filter((c) => c.done).length;
+  const leftCount = dayCount - doneCount;
   // Pip sleeps through the night (by the clock); the sky behind her follows the theme.
   const hour = now.getHours();
   const asleep = hour >= 22 || hour < 5;
@@ -141,7 +145,7 @@ export default function Dashboard() {
     { label: "מצרכים לקנייה", value: shopCount, sticker: "cart", to: "/shopping", tone: "mint" },
     { label: "מאכלים השבוע", value: mealCount, sticker: "pot", to: "/cooking", tone: "tang" },
     { label: "משימות ניקיון", value: cleanLeft, sticker: "bubbles", to: "/cleaning", tone: "sky" },
-    { label: "משימות היום", value: todayTasks.length, sticker: "calendar", to: "/schedule", tone: "grape" },
+    { label: "משימות היום", value: dayCount, sticker: "calendar", to: "/schedule", tone: "grape" },
   ];
   const firstName = (uid: string) => (members.find((m) => m.user_id === uid)?.profile?.display_name ?? "").split(" ")[0];
   const people = [...members].sort((a, b) => (a.user_id === user?.id ? -1 : b.user_id === user?.id ? 1 : 0));
@@ -159,7 +163,7 @@ export default function Dashboard() {
             </h1>
             {(loaded || snap) && (
               <p className="dash-left">
-                {todayTasks.length === 0 ? (
+                {dayCount === 0 ? (
                   "אין משימות להיום."
                 ) : leftCount === 0 ? (
                   "כל המשימות של היום בוצעו."
@@ -251,17 +255,17 @@ export default function Dashboard() {
             כל הלוז
           </button>
         </div>
-        {todayTasks.length > 0 && (
+        {dayCount > 0 && (
           <div className="dash-prog">
             <span>
-              {doneCount} מתוך {todayTasks.length} בוצעו
+              {doneCount} מתוך {dayCount} בוצעו
             </span>
-            <span className="nst-meter" role="progressbar" aria-valuemin={0} aria-valuemax={todayTasks.length} aria-valuenow={doneCount} aria-label="התקדמות היום">
-              <i style={{ transform: `translateX(${100 - (doneCount / todayTasks.length) * 100}%)` }} />
+            <span className="nst-meter" role="progressbar" aria-valuemin={0} aria-valuemax={dayCount} aria-valuenow={doneCount} aria-label="התקדמות היום">
+              <i style={{ transform: `translateX(${100 - (doneCount / dayCount) * 100}%)` }} />
             </span>
           </div>
         )}
-        {todayTasks.length === 0 ? (
+        {dayCount === 0 ? (
           <p style={{ color: "var(--text-muted)", fontSize: 13, textAlign: "center", padding: "0.5rem 0" }}>אין משימות להיום 🎉</p>
         ) : (
           <div className="nst-group" ref={listRef}>
@@ -305,6 +309,16 @@ export default function Dashboard() {
                 </div>
               );
             })}
+            {cleaning.items.map((c) => (
+              <PlannedCleaningRow
+                key={`${c.taskId}:${c.periodKey}`}
+                item={c}
+                onToggle={() => {
+                  cleaning.toggle(c);
+                  setCleanLeft((n) => Math.max(0, n + (c.done ? 1 : -1)));
+                }}
+              />
+            ))}
           </div>
         )}
       </div>
