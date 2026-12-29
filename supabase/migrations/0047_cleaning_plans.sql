@@ -13,7 +13,6 @@ create table if not exists public.cleaning_plans (
 alter table public.cleaning_plans enable row level security;
 create index if not exists cleaning_plans_home_date_idx on public.cleaning_plans (home_id, planned_date);
 
-drop policy if exists cleaning_plans_all on public.cleaning_plans;
 create policy cleaning_plans_all on public.cleaning_plans for all
   using (public.is_home_member(home_id))
   with check (
